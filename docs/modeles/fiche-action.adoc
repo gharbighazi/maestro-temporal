@@ -1,0 +1,56 @@
+// Modèle : dupliquer dans chapitres/actions/<code>.adoc puis l'inclure dans 05-workflows-actions.adoc
+= Action : <Nom>
+
+[horizontal]
+Code:: <CODE>
+Partenaire:: <lien vers la fiche partenaire>
+Mode:: Synchrone / Webhook / Message / Polling
+Utilisée dans:: <workflows>
+
+== Entrées et sorties
+
+[cols="1,1,2", options="header"]
+|===
+| Donnée | Sens | Source / destination
+
+| | Entrée |
+| | Sortie |
+|===
+
+== Préconditions
+
+* État de la commande requis :
+* Autres conditions :
+
+== Résultats possibles
+
+[cols="1,2,2", options="header"]
+|===
+| Résultat | Événement émis | Suite du workflow
+
+| Succès              | | 
+| Échec fonctionnel   | | 
+| Échec technique (après relances) | | 
+| Délai max dépassé   | | 
+|===
+
+== Politique de relance
+
+[horizontal]
+Nombre max de tentatives:: 
+Backoff:: 
+Délai max global:: 
+
+== Compensation
+
+<Action de compensation, ou « aucune » avec la justification>
+
+== Exemples
+
+[source,gherkin]
+----
+Étant donné une commande "cmd-123" à l'état "Validée"
+Quand  le partenaire répond "..."
+Alors  la commande passe à l'état "..."
+Et     l'événement "..." est historisé
+----

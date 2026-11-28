@@ -1,0 +1,89 @@
+[[interactions]]
+= Interactions avec les partenaires
+
+Il existe trois grands styles d'interaction. Pour chaque partenaire, il faut identifier lequel s'applique, puis décrire les cas nominaux *et* les cas d'erreur.
+
+== Appel synchrone
+
+[plantuml, seq-synchrone, svg]
+....
+@startuml
+skinparam defaultFontName Arial
+skinparam shadowing false
+autonumber
+participant "Maestro" as M
+participant "Partenaire Paiement" as P
+database "Journal\ndes événements" as J
+
+M -> J : enregistrer « appel paiement émis »\n(clé d'idempotence = cmd-123/paiement/1)
+M -> P : POST /autorisations\nIdempotency-Key: cmd-123/paiement/1
+alt réponse dans le délai
+  P --> M : 200 Accepté (id autorisation)
+  M -> J : PaiementAccepté
+else erreur fonctionnelle (4xx)
+  P --> M : 402 Refusé
+  M -> J : PaiementRefusé (pas de relance)
+else expiration du délai ou erreur 5xx
+  M -> M : relance avec backoff\n(même clé d'idempotence)
+  note right of M : Au-delà de N tentatives :\ncommande « En anomalie »
+end
+@enduml
+....
+
+== Appel asynchrone par rappel (webhook)
+
+[plantuml, seq-webhook, svg]
+....
+@startuml
+skinparam defaultFontName Arial
+skinparam shadowing false
+autonumber
+participant "Maestro" as M
+participant "Partenaire Transport" as T
+
+M -> T : POST /expeditions\n(correlationId = cmd-123/exp/1,\n callbackUrl)
+T --> M : 202 Accepté (id expédition)
+M -> M : instance de workflow « en attente »\n+ minuteur (délai max)
+... minutes, heures, voire jours ...
+T -> M : POST /callbacks/transport\n(correlationId, statut = PRIS_EN_CHARGE)
+M -> M : vérifier la signature,\nretrouver l'instance,\nignorer si doublon
+M --> T : 200
+M -> M : ColisPrisEnCharge\nreprise du workflow
+alt aucun rappel avant le délai max
+  M -> T : GET /expeditions/{id}\n(polling de rattrapage)
+end
+@enduml
+....
+
+== Appel asynchrone par messages
+
+[plantuml, seq-message, svg]
+....
+@startuml
+skinparam defaultFontName Arial
+skinparam shadowing false
+autonumber
+participant "Maestro" as M
+queue "Bus de messages" as B
+participant "Partenaire Stock" as S
+
+M -> B : publier ReserverStock\n(correlationId = cmd-123/stock/1)
+B -> S : livrer
+S -> B : publier StockRéservé\n(correlationId)
+B -> M : livrer\n(au moins une fois, donc doublons possibles)
+M -> M : dédoublonner,\nreprendre le workflow
+@enduml
+....
+
+== Grille de questions par partenaire
+
+Ces questions sont à reporter dans chaque fiche partenaire.
+
+. Le mode d'appel est-il synchrone, par webhook, par message ou par polling ?
+. Quels sont les délais : délai de réponse, délai maximal d'un traitement asynchrone ?
+. Le partenaire accepte-t-il une clé d'idempotence ? Que se passe-t-il s'il reçoit deux fois le même appel ?
+. Quels codes d'erreur renvoie-t-il, et lesquels sont fonctionnels (pas de relance) ou techniques (relance possible) ?
+. Peut-il envoyer des réponses en double, dans le désordre, ou après le délai prévu ?
+. Comment authentifier ses rappels (signature HMAC, mTLS…) ?
+. Existe-t-il une opération d'annulation, qui servira de compensation ?
+. Y a-t-il des quotas ou des limites de débit ? Un environnement de test (sandbox) ?

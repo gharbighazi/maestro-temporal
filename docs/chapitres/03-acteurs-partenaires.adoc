@@ -1,0 +1,45 @@
+[[partenaires]]
+= Acteurs et partenaires
+
+== Diagramme de contexte
+
+CAUTION: *Hypothèse.* Les partenaires ci-dessous sont des exemples à remplacer par les vrais.
+
+[plantuml, contexte, svg]
+....
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+left to right direction
+
+actor "Client / canal de vente" as client
+actor "Opérateur\n(back-office)" as ops
+
+rectangle "Maestro\n(orchestrateur)" as maestro #LightBlue
+
+rectangle "Partenaire Paiement" as pay
+rectangle "Partenaire Stock" as stock
+rectangle "Partenaire Transport" as transport
+
+client --> maestro : crée / annule\nune commande
+ops --> maestro : supervise,\nrelance, reprend
+maestro --> pay : autorise / capture\n(synchrone)
+maestro --> stock : réserve\n(asynchrone, message)
+maestro --> transport : expédie\n(asynchrone, webhook)
+transport ..> maestro : notifications\nde suivi
+@enduml
+....
+
+== Catalogue des partenaires
+
+Chaque partenaire fait l'objet d'une fiche détaillée, créée en dupliquant `modeles/fiche-partenaire.adoc`.
+
+[cols="2,1,2,1,1,2", options="header"]
+|===
+| Partenaire | Mode | Protocole | Délai de réponse | Idempotent ? | Fiche
+
+| Paiement (exemple)  | Synchrone  | REST/HTTPS          | < 2 s      | Oui (clé d'idempotence) | À créer
+| Stock (exemple)     | Asynchrone | Message (Kafka/AMQP) | < 5 min    | À compléter | À créer
+| Transport (exemple) | Asynchrone | REST et webhook      | Heures, voire jours | À compléter | À créer
+|===

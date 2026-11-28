@@ -1,0 +1,65 @@
+[[workflows]]
+= Workflows et actions
+
+== Workflow « traitement standard »
+
+CAUTION: *Hypothèse.* Exemple illustratif.
+
+[plantuml, workflow-standard, svg]
+....
+@startuml
+skinparam defaultFontName Arial
+skinparam shadowing false
+title Workflow : traitement standard d'une commande
+
+|Maestro|
+start
+:Valider la commande;
+|Paiement|
+:Autoriser le paiement\n<<synchrone>>;
+|Maestro|
+if (Paiement accepté ?) then (oui)
+  |Stock|
+  :Réserver le stock\n<<asynchrone>>;
+  |Maestro|
+  :Attendre la réponse du stock\n(délai max : 5 min);
+  if (Stock réservé ?) then (oui)
+    |Transport|
+    :Demander l'expédition\n<<asynchrone>>;
+    |Maestro|
+    :Attendre les notifications\nde suivi;
+    :Commande livrée;
+    stop
+  else (non ou délai dépassé)
+    |Paiement|
+    :Rembourser\n<<compensation>>;
+    |Maestro|
+    :Commande annulée;
+    stop
+  endif
+else (non)
+  :Commande annulée;
+  stop
+endif
+@enduml
+....
+
+== Catalogue des actions
+
+Chaque action fait l'objet d'une fiche détaillée (voir `modeles/fiche-action.adoc`).
+
+[cols="2,1,1,1,2", options="header"]
+|===
+| Action | Partenaire | Mode | Compensation | Fiche
+
+| Valider la commande | Interne   | Synchrone  | Aucune                   | À créer
+| Autoriser le paiement | Paiement  | Synchrone  | Annuler l'autorisation   | À créer
+| Réserver le stock   | Stock     | Asynchrone | Libérer la réservation   | À créer
+| Demander l'expédition | Transport | Asynchrone | Annuler l'expédition (si encore possible) | À créer
+|===
+
+== Règles d'orchestration à préciser
+
+* Des actions peuvent-elles s'exécuter en parallèle (par exemple paiement et réservation) ?
+* Le workflow est-il le même pour tous les types de commande ? Sinon, quels critères déterminent le workflow appliqué ?
+* Le workflow d'une commande en cours peut-il changer, par exemple lors d'une nouvelle version du workflow ?

@@ -1,0 +1,47 @@
+[[exigences-nf]]
+= Exigences non fonctionnelles
+
+[cols="1,2,4,1", options="header"]
+|===
+| Id | Thème | Exigence | Priorité
+
+| ENF-01 | Idempotence
+| Rejouer un appel à un partenaire, ou recevoir deux fois la même réponse, ne doit jamais produire deux effets métier.
+| Must
+
+| ENF-02 | Durabilité
+| L'état d'une instance de workflow survit au redémarrage de Maestro. Aucune commande en attente d'une réponse asynchrone n'est perdue.
+| Must
+
+| ENF-03 | Relances
+| Les erreurs techniques sont relancées avec un backoff exponentiel, de manière configurable pour chaque action. Les erreurs fonctionnelles ne sont pas relancées.
+| Must
+
+| ENF-04 | Délais
+| Chaque attente asynchrone a une échéance. À échéance, le workflow suit un chemin défini : rattrapage, compensation ou anomalie.
+| Must
+
+| ENF-05 | Compensation
+| Si un workflow échoue, les actions déjà réussies sont compensées dans l'ordre inverse (modèle saga).
+| À compléter
+
+| ENF-06 | Traçabilité
+| Chaque changement d'état et chaque appel partenaire est historisé avec son identifiant de corrélation.
+| Must
+
+| ENF-07 | Supervision
+| Un opérateur peut voir les commandes bloquées ou en anomalie, puis relancer, reprendre ou abandonner un workflow.
+| Should
+
+| ENF-08 | Volumétrie
+| À compléter : nombre de commandes par jour, pic, nombre de workflows en attente simultanément.
+| À compléter
+
+| ENF-09 | Sécurité
+| Les rappels des partenaires sont authentifiés. Les secrets ne sont pas stockés dans la configuration en clair.
+| Must
+
+| ENF-10 | Évolutivité
+| Ajouter un partenaire ou une action ne doit pas obliger à modifier les workflows existants. Les workflows sont versionnés.
+| Should
+|===

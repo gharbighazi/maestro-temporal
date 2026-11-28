@@ -1,0 +1,72 @@
+[[demarche]]
+= Démarche d'expression du besoin
+
+Ce chapitre décrit comment le besoin est recueilli. Il sert de guide pour les ateliers.
+
+== Les étapes
+
+[plantuml, demarche, svg]
+....
+@startuml
+skinparam defaultFontName Arial
+skinparam shadowing false
+start
+:1. Cadrer\n(objectifs, périmètre, hors périmètre);
+repeat
+:2. Event Storming\n(événements métier de la commande);
+:3. Glossaire\n(langage commun);
+:4. Cycle de vie de la commande\n(diagramme d'états);
+:5. Workflows et actions\n(diagrammes d'activité + fiches action);
+:6. Contrats partenaires\n(fiches partenaire + séquences sync/async);
+:7. Cas d'erreur et exigences\nnon fonctionnelles;
+:8. Questions ouvertes et ADR;
+repeat while (Nouveau partenaire / nouvelle règle ?) is (oui)
+->non;
+stop
+@enduml
+....
+
+[cols="1,3,2", options="header"]
+|===
+| Étape | Question à poser | Livrable
+
+| Cadrer
+| Pourquoi ce projet ? Qu'est-ce qui existe aujourd'hui ? Qu'est-ce qui est explicitement hors périmètre ?
+| <<contexte>>
+
+| Event Storming
+| « Que se passe-t-il dans la vie d'une commande ? » Chaque réponse est un événement au passé (_Commande validée_, _Paiement refusé_…).
+| Liste d'événements, qui alimente <<cycle-de-vie>>
+
+| Glossaire
+| Un même mot veut-il dire la même chose pour tout le monde (« commande », « livrée », « annulée ») ?
+| <<glossaire>>
+
+| Cycle de vie
+| Quels sont les états possibles ? Quelles transitions sont autorisées ? Qui ou quoi les déclenche ?
+| Diagramme d'états, <<cycle-de-vie>>
+
+| Workflows
+| Quel enchaînement d'actions pour chaque type de commande ? Dans quel ordre, en parallèle ou non, à quelles conditions ?
+| Diagrammes d'activité et fiches action, <<workflows>>
+
+| Partenaires
+| Pour chaque appel : synchrone ou asynchrone ? Quel délai de réponse ? Quelles erreurs ? L'appel est-il rejouable ?
+| Fiches partenaire et diagrammes de séquence, <<interactions>>
+
+| Robustesse
+| Que fait-on si un partenaire ne répond pas, répond deux fois, ou répond trop tard ? Faut-il annuler les étapes déjà faites ?
+| <<exigences-nf>>
+
+| Décisions
+| Qu'est-ce qui n'est pas encore tranché ? Qu'avons-nous décidé, et pourquoi ?
+| <<questions-ouvertes>>, ADR
+|===
+
+== Règles d'écriture
+
+* *Un fait, une source.* Chaque règle métier cite qui l'a énoncée (atelier, personne, spécification d'un partenaire).
+* *Distinguer le certain de l'hypothétique.* Utiliser les blocs `[IMPORTANT]` pour une règle validée et `[CAUTION]` pour une hypothèse.
+* *Écrire des exemples concrets*, par exemple au format Gherkin (_Étant donné… Quand… Alors…_). Un exemple lève plus d'ambiguïtés qu'une règle abstraite.
+* *Diagrammes en texte (PlantUML)*, versionnés avec la doc et relus en revue de code comme le reste.
+* *Nommer les cas d'erreur* avec le même soin que le cas nominal : dans un orchestrateur, c'est là que se trouve l'essentiel de la complexité.

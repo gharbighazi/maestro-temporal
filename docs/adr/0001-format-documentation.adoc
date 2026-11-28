@@ -1,0 +1,22 @@
+[[adr-0001]]
+= ADR-0001 : Documentation en AsciiDoc avec diagrammes PlantUML
+
+[horizontal]
+Statut:: Accepté
+Date:: 2026-11-28
+
+== Contexte
+
+Le besoin doit être exprimé, partagé et relu par plusieurs équipes, puis évoluer au rythme du projet.
+
+== Décision
+
+* La documentation est écrite en AsciiDoc et versionnée dans le dépôt, à côté du code (_docs as code_).
+* Les diagrammes UML sont écrits en PlantUML, directement dans les fichiers `.adoc`, et rendus par `asciidoctor-diagram`.
+* Les modifications passent en revue (pull request), comme le code.
+
+== Conséquences
+
+* Les diagrammes se comparent ligne à ligne et ne dépendent d'aucun outil graphique propriétaire.
+* La génération nécessite Java et asciidoctor-diagram, ou l'image Docker `asciidoctor/docker-asciidoctor`.
+* Les diagrammes d'états, de classes et de contexte utilisent `!pragma layout smetana` pour éviter la dépendance à Graphviz.

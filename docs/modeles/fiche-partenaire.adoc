@@ -1,0 +1,45 @@
+// Modèle : dupliquer dans chapitres/partenaires/<code>.adoc puis l'inclure dans 03-acteurs-partenaires.adoc
+= Partenaire : <Nom>
+
+[horizontal]
+Code:: <CODE>
+Contact technique:: 
+Documentation d'API:: <lien>
+Environnement de test:: <url sandbox>
+
+== Opérations utilisées
+
+[cols="2,1,1,1,1,2", options="header"]
+|===
+| Opération | Mode | Délai de réponse / délai max | Idempotente ? | Authentification | Compensation
+
+| | Synchrone / Webhook / Message / Polling | | | |
+|===
+
+== Erreurs
+
+[cols="1,2,1", options="header"]
+|===
+| Code | Signification | Fonctionnelle ou technique (relance ?)
+
+| | |
+|===
+
+== Comportements particuliers
+
+* Doublons possibles ?
+* Réponses dans le désordre ?
+* Quotas ou limites de débit ?
+* Plages de maintenance ?
+
+== Diagramme de séquence
+
+[plantuml, seq-partenaire-CODE, svg]
+....
+@startuml
+participant Maestro as M
+participant "<Partenaire>" as P
+M -> P : requête
+P --> M : réponse
+@enduml
+....

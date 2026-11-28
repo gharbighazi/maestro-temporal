@@ -1,0 +1,29 @@
+= Maestro
+:toc: macro
+
+Orchestration de workflows d'actions qui appellent des partenaires (en synchrone et en asynchrone) et font évoluer le cycle de vie d'une commande.
+
+toc::[]
+
+== Documentation
+
+La documentation d'expression du besoin se trouve dans link:docs/index.adoc[`docs/`]. Elle est écrite en AsciiDoc et les diagrammes UML sont en PlantUML, intégrés directement dans les fichiers `.adoc`.
+
+[source,bash]
+----
+make html          # nécessite asciidoctor + asciidoctor-diagram (et Java)
+make html-docker   # ou via l'image Docker officielle asciidoctor
+open build/docs/index.html
+----
+
+Pour la prévisualisation dans l'IDE, utilisez le plugin AsciiDoc (IntelliJ ou VS Code) avec Kroki ou PlantUML activé.
+
+== Organisation
+
+[cols="1,3"]
+|===
+| `docs/index.adoc` | Document maître, qui inclut tous les chapitres
+| `docs/chapitres/` | Un fichier par chapitre (contexte, glossaire, cycle de vie, workflows…)
+| `docs/modeles/`   | Fiches à dupliquer : une par partenaire, une par action
+| `docs/adr/`       | Architecture Decision Records : les décisions et leur justification
+|===

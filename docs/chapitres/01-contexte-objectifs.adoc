@@ -1,0 +1,56 @@
+[[contexte]]
+= Contexte et objectifs
+
+== Contexte
+
+À compléter : situation actuelle, en particulier comment les commandes sont traitées aujourd'hui, les problèmes rencontrés et ce qui déclenche le projet.
+
+== Objectifs
+
+[cols="1,4,2", options="header"]
+|===
+| Id | Objectif | Indicateur de succès
+
+| OBJ-01
+| Orchestrer les actions nécessaires au traitement d'une commande, en appelant des partenaires externes de manière synchrone ou asynchrone.
+| À compléter
+
+| OBJ-02
+| Rendre visible à tout moment l'état d'une commande et l'historique de ce qui lui est arrivé.
+| À compléter
+
+| OBJ-03
+| Résister aux pannes et lenteurs des partenaires sans perdre ni dupliquer d'action.
+| À compléter
+
+| OBJ-04
+| Pouvoir ajouter ou modifier un workflow ou un partenaire sans refondre le système.
+| À compléter
+|===
+
+== Périmètre
+
+[cols="1,1", options="header"]
+|===
+| Dans le périmètre | Hors périmètre
+
+a|
+* Orchestration des workflows de commande
+* Appels aux partenaires (synchrones et asynchrones)
+* Suivi d'état et historique de la commande
+* Gestion des erreurs, des relances et des compensations
+a|
+* À compléter (par exemple : la prise de commande elle-même, la facturation, le front-office…)
+|===
+
+== Parties prenantes
+
+[cols="1,2,2", options="header"]
+|===
+| Rôle | Personne / équipe | Attentes
+
+| Sponsor           | À compléter | 
+| Métier (commande) | À compléter | 
+| Exploitation      | À compléter | Supervision, reprise manuelle
+| Partenaires       | Voir <<partenaires>> | 
+|===

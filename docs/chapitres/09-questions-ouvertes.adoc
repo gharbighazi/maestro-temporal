@@ -1,0 +1,13 @@
+[[questions-ouvertes]]
+= Questions ouvertes
+
+[cols="1,4,1,1,2", options="header"]
+|===
+| Id | Question | Posée par | Pour qui | Réponse / décision
+
+| Q-01 | Quels sont les partenaires réels, et existe-t-il déjà leurs spécifications d'API ? | | Métier |
+| Q-02 | Quelle volumétrie viser au démarrage, puis à 2 ans ? | | Métier |
+| Q-03 | Utiliser un moteur de workflow du marché (Temporal, Camunda/Zeebe, AWS Step Functions…) ou développer l'orchestrateur ? | | Architecture | Voir un ADR à venir
+| Q-04 | Les workflows sont-ils définis par des développeurs (en code) ou par le métier (BPMN, DSL) ? | | Métier / Architecture |
+| Q-05 | Quel niveau de cohérence est attendu entre l'état de la commande et le système d'origine ? | | Architecture |
+|===

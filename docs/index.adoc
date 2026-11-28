@@ -1,0 +1,48 @@
+= Maestro : expression du besoin
+:author: Équipe Maestro
+:revnumber: 0.1
+:revdate: 2026-11-28
+:doctype: book
+:toc: left
+:toclevels: 3
+:sectnums:
+:sectanchors:
+:icons: font
+:experimental:
+:imagesdir: images
+:imagesoutdir: {docdir}/../build/docs/images
+:diagram-svg-type: inline
+:plantuml-format: svg
+:source-highlighter: rouge
+:lang: fr
+:chapitres: chapitres
+
+[NOTE]
+====
+*Statut : brouillon.* Ce document se construit au fil des ateliers. Chaque passage marqué icon:question-circle[] *À compléter* ou *Hypothèse* doit être confirmé par un métier ou un partenaire avant d'être pris pour acquis.
+====
+
+include::{chapitres}/00-demarche.adoc[leveloffset=+1]
+
+include::{chapitres}/01-contexte-objectifs.adoc[leveloffset=+1]
+
+include::{chapitres}/02-glossaire.adoc[leveloffset=+1]
+
+include::{chapitres}/03-acteurs-partenaires.adoc[leveloffset=+1]
+
+include::{chapitres}/04-cycle-de-vie-commande.adoc[leveloffset=+1]
+
+include::{chapitres}/05-workflows-actions.adoc[leveloffset=+1]
+
+include::{chapitres}/06-interactions-partenaires.adoc[leveloffset=+1]
+
+include::{chapitres}/07-modele-domaine.adoc[leveloffset=+1]
+
+include::{chapitres}/08-exigences-non-fonctionnelles.adoc[leveloffset=+1]
+
+include::{chapitres}/09-questions-ouvertes.adoc[leveloffset=+1]
+
+[appendix]
+= Décisions d'architecture (ADR)
+
+include::adr/0001-format-documentation.adoc[leveloffset=+1]

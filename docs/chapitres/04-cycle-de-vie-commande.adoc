@@ -1,0 +1,72 @@
+[[cycle-de-vie]]
+= Cycle de vie de la commande
+
+Ce diagramme est le cœur du besoin : *toute évolution de la commande doit correspondre à une transition de ce diagramme.* Une transition absente du diagramme est interdite.
+
+CAUTION: *Hypothèse.* Première version, à valider en atelier Event Storming.
+
+[plantuml, etats-commande, svg]
+....
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+hide empty description
+
+state "Créée" as Creee
+state "Validée" as Validee
+state "Payée" as Payee
+state "Réservée" as Reservee
+state "Expédiée" as Expediee
+state "Livrée" as Livree
+state "Annulée" as Annulee
+state "En anomalie" as EnAnomalie #FFE0E0
+EnAnomalie : attente d'une\nintervention humaine
+
+[*] --> Creee : CommandeCréée
+
+Creee --> Validee : CommandeValidée
+Creee --> Annulee : CommandeAnnulée
+
+Validee --> Payee : PaiementAccepté
+Validee --> Annulee : PaiementRefusé
+
+Payee --> Reservee : StockRéservé
+Payee --> Annulee : StockIndisponible\n/ compensation : rembourser
+
+Reservee --> Expediee : ColisPrisEnCharge
+Expediee --> Livree : ColisLivré
+
+Validee --> EnAnomalie : délai dépassé\nou erreur technique
+Payee --> EnAnomalie
+Reservee --> EnAnomalie
+Expediee --> EnAnomalie
+EnAnomalie --> Validee : reprise opérateur
+EnAnomalie --> Annulee : abandon\n/ compensations
+
+Livree --> [*]
+Annulee --> [*]
+@enduml
+....
+
+== Table des transitions
+
+Cette table est la forme vérifiable du diagramme. Elle pourra servir à écrire les tests.
+
+[cols="1,1,2,2,2", options="header"]
+|===
+| Depuis | Vers | Événement déclencheur | Garde (condition) | Effet / action déclenchée
+
+| Créée   | Validée  | CommandeValidée   | Contrôles de cohérence OK | Démarre le workflow de traitement
+| Validée | Payée    | PaiementAccepté   | Montant = montant de la commande | 
+| Validée | Annulée  | PaiementRefusé    | | Notifie le client
+| Payée   | Réservée | StockRéservé      | | 
+| Payée   | Annulée  | StockIndisponible | | Compensation : remboursement
+| À compléter | | | |
+|===
+
+== Questions à trancher
+
+* Peut-on annuler une commande après l'expédition ? Si oui, quel est le processus de retour ?
+* Une commande peut-elle être partiellement livrée ? Si c'est le cas, il faut des états par ligne de commande.
+* Qui a le droit de faire sortir une commande de l'état « En anomalie » ?
