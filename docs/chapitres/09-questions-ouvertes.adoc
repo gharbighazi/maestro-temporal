@@ -1,7 +1,7 @@
 [[questions-ouvertes]]
 = Questions ouvertes
 
-Chaque question est accompagnée de l'*hypothèse retenue pour le prototype*, qui permet d'avancer sans attendre la réponse. L'hypothèse sera corrigée si la réponse diffère.
+Les réponses validées sont en *gras* dans la dernière colonne. Chaque question est accompagnée de l'*hypothèse retenue pour le prototype*, qui permet d'avancer sans attendre la réponse. L'hypothèse sera corrigée si la réponse diffère.
 
 == Métier : exemple student → uber
 
@@ -12,12 +12,12 @@ Chaque question est accompagnée de l'*hypothèse retenue pour le prototype*, qu
 | Q-01
 | student fait une *étude financière* mais renvoie un statut *juridique* (`commande_valide_juridique`). S'agit-il de la même validation ?
 | Une seule validation, appelée « validation juridique » dans les états de la commande.
-|
+| *Oui, c'est la même validation.*
 
 | Q-02
 | Quels statuts student peut-il renvoyer ? Seulement la validation, ou aussi un *refus* ?
 | Deux statuts : `commande_valide_juridique` et `commande_refusee_juridique`. Un refus arrête le workflow (commande « Refusée juridiquement »), sans compensation à faire.
-|
+| *Oui, student peut refuser ; le refus arrête le workflow.*
 
 | Q-03
 | Le délai de 3 jours se compte-t-il en jours calendaires ou ouvrés ? À partir de l'envoi de la demande ou de l'acquittement de student ?
@@ -27,12 +27,12 @@ Chaque question est accompagnée de l'*hypothèse retenue pour le prototype*, qu
 | Q-04
 | Un rappel de student qui arrive *après* les 3 jours (la commande est déjà validée tacitement), en particulier un refus, doit-il être pris en compte ?
 | Il est journalisé et ignoré. Il est visible dans la visualisation pour qu'un opérateur puisse réagir.
-|
+| *Ignoré après les 3 jours.*
 
 | Q-05
 | L'échec de uber est-il toujours définitif ? Faut-il relancer avant de compenser (erreur technique ou matériel indisponible) ?
 | Erreur technique (délai dépassé, 5xx) : 3 tentatives avec attente croissante, puis échec. Erreur fonctionnelle : échec immédiat.
-|
+| *Oui, relances à ajouter.*
 
 | Q-06
 | Le service d'annulation de student : est-il synchrone ? Quelles données attend-il ? Que fait-il si l'étude est encore en cours ?
@@ -64,12 +64,12 @@ Chaque question est accompagnée de l'*hypothèse retenue pour le prototype*, qu
 | Q-10
 | Moteur de workflow existant (Temporal, Camunda/Zeebe…) ou moteur développé ?
 | Moteur développé, simple, pour maîtriser le modèle de nœuds canoniques et la visualisation. Un moteur existant pourra être réévalué après le prototype (voir ADR à rédiger).
-|
+| *Moteur développé en interne.*
 
 | Q-11
 | Langage et framework ? Base de données ?
 | À choisir selon les compétences de l'équipe, par exemple Kotlin + Spring Boot + PostgreSQL.
-|
+| *Kotlin + Spring Boot, architecture hexagonale, DDD, TDD (skill kotlin-craftsmanship).*
 
 | Q-12
 | Qui écrit les workflows : des développeurs (YAML ou code) ou le métier (éditeur graphique) ?

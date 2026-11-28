@@ -1,0 +1,34 @@
+# Catalogue des nœuds canoniques : une opération d'un partenaire, décrite une fois pour toutes.
+canonical-nodes:
+  student.etude-financiere:
+    partner: student
+    operation: etude-financiere
+    mode: ASYNCHRONOUS
+    parameters: [prix, dateCommande, adresseLivraison]
+    callback-timeout: P3D               # 3 jours (ISO-8601)
+    retry: { max-attempts: 3, initial-backoff: PT5S }
+    compensation: annuler-etude         # service d'annulation fourni par student
+
+  uber.reservation-materiel:
+    partner: uber
+    operation: reservation-materiel
+    mode: SYNCHRONOUS
+    parameters: [quantite, adresseLivraison]
+    retry: { max-attempts: 3, initial-backoff: PT5S }
+    compensation: annuler-reservation
+
+  assureur.assurance:
+    partner: assureur
+    operation: assurance
+    mode: SYNCHRONOUS
+    parameters: [prix]
+    retry: { max-attempts: 2, initial-backoff: PT5S }
+    compensation: resilier
+
+  transporteur.livraison:
+    partner: transporteur
+    operation: livraison
+    mode: ASYNCHRONOUS
+    parameters: [reservation, adresseLivraison]
+    callback-timeout: P5D
+    retry: { max-attempts: 3, initial-backoff: PT5S }

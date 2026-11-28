@@ -1,0 +1,35 @@
+# Exemple 1 : étude financière (student, asynchrone) puis réservation du matériel (uber, synchrone).
+code: commande-standard
+version: 1
+order-status-on-failure: ANNULEE
+order-status-on-anomaly: EN_ANOMALIE
+nodes:
+  - id: etude-financiere
+    canonical: student.etude-financiere
+    order-status-on-start: EN_ETUDE
+    inputs:
+      prix: order.prix
+      dateCommande: order.date
+      adresseLivraison: order.adresseLivraison
+    outcomes:
+      - on-status: commande_valide_juridique
+        decision: CONTINUE
+        order-status: VALIDEE_JURIDIQUEMENT
+      - on-status: commande_refusee_juridique
+        decision: STOP
+        order-status: REFUSEE_JURIDIQUEMENT
+      - on-timeout: true                 # 3 jours sans réponse : validation tacite
+        decision: CONTINUE
+        order-status: VALIDEE_JURIDIQUEMENT
+
+  - id: reservation-materiel
+    canonical: uber.reservation-materiel
+    after: [etude-financiere]
+    condition: { value: order.status, equals: VALIDEE_JURIDIQUEMENT }
+    inputs:
+      quantite: order.quantiteMateriel
+      adresseLivraison: order.adresseLivraison
+    outcomes:
+      - on-status: materiel_reserve
+        decision: CONTINUE
+        order-status: MATERIEL_RESERVE

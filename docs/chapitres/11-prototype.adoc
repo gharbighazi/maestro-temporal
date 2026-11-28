@@ -107,6 +107,47 @@ Fonctionnalité: Visualisation
     Et le journal affiche le rappel reçu
 ----
 
-== Choix techniques à faire avant de démarrer
+== Lancer le prototype
 
-Voir les questions Q-10 à Q-12 au chapitre <<questions-ouvertes>>.
+Prérequis : Java 21 et Maven 3.9.
+
+[source,bash]
+----
+mvn verify                                   # compile et exécute tous les tests
+java -jar bootstrap/target/maestro-bootstrap-0.1.0-SNAPSHOT.jar
+# puis ouvrir http://localhost:8080/
+----
+
+[NOTE]
+====
+*Réglages de démonstration* (`bootstrap/src/main/resources/application.yml`) :
+
+* le délai de 3 jours de student est ramené à *60 secondes* (`maestro.max-callback-timeout`) ;
+* les partenaires sont *simulés* dans l'application (`maestro.simulators.enabled`) ;
+* la base est un fichier H2 dans `./data` : les instances survivent à un redémarrage.
+
+Pour brancher un vrai partenaire, il suffit de changer son URL dans `maestro.partners.<code>.base-url`.
+====
+
+== Où sont testés les scénarios
+
+[cols="2,3", options="header"]
+|===
+| Scénario | Tests
+
+| Règles du moteur (R1 à R10), un test par scénario ci-dessus
+| `domain/…/WorkflowInstanceTest.kt`
+
+| Boucle du moteur avec des faux partenaires
+| `application/…/WorkflowEngineTest.kt`
+
+| Bout en bout : API HTTP réelle, base, simulateurs, délais raccourcis
+| `bootstrap/…/MaestroEndToEndTest.kt`
+
+| Respect de l'architecture hexagonale
+| `bootstrap/…/HexagonalArchitectureTest.kt`
+|===
+
+== Architecture du code
+
+Voir <<adr-0002>>.

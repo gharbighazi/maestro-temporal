@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maestro – suivi des workflows</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #5f6b7a; --border: #dde2e8;
+    --accent: #2f6fde; --danger: #c0392b;
+    --s-not-started: #eeeeee; --s-calling: #cce5ff; --s-retry: #ffe0b2; --s-awaiting: #fff3cd;
+    --s-succeeded: #d4edda; --s-skipped: #f2f2f2; --s-failed: #f8d7da; --s-abandoned: #e0e0e0;
+    --s-compensating: #ffe5cc; --s-compensated: #e2d9f3; --s-compensation-failed: #f5c2c7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: #1d2330; color: #fff; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .live { margin-left: auto; font-size: 12px; opacity: .85; }
+  header .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; margin-right: 6px; }
+  header .dot.on { background: #2ecc71; }
+  main { display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 16px; padding: 16px 20px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+  input, select, textarea { width: 100%; font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+  textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; min-height: 110px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: #fff; color: var(--accent); }
+  button.small { padding: 2px 8px; font-size: 12px; }
+  button.danger { border-color: var(--danger); background: #fff; color: var(--danger); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover, tr.selected { background: #eef3fd; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; white-space: nowrap; border: 1px solid rgba(0,0,0,.08); }
+  .muted { color: var(--muted); }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 1200px) { .grid2 { grid-template-columns: 1fr; } }
+  #graph { overflow-x: auto; min-height: 120px; }
+  #graph svg { max-width: 100%; height: auto; }
+  .kv { display: grid; grid-template-columns: 140px 1fr; gap: 2px 10px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .empty { color: var(--muted); font-style: italic; }
+  .journal { max-height: 340px; overflow-y: auto; }
+  .countdown { font-weight: 600; }
+  .error { color: var(--danger); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Maestro · suivi des workflows</h1>
+  <span class="live"><span id="live-dot" class="dot"></span><span id="live-label">connexion…</span></span>
+</header>
+
+<main>
+  <div>
+    <section>
+      <h2>Nouvelle commande</h2>
+      <form id="start-form">
+        <label for="workflow">Workflow</label>
+        <select id="workflow"></select>
+        <label for="order-id">Identifiant de commande</label>
+        <input id="order-id" required>
+        <label for="attributes">Données de la commande (JSON)</label>
+        <textarea id="attributes"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button type="submit">Démarrer le workflow</button>
+          <span id="start-error" class="error"></span>
+        </div>
+      </form>
+    </section>
+
+    <section>
+      <div class="row" style="justify-content: space-between">
+        <h2 style="margin:0">Instances</h2>
+        <select id="status-filter" style="width:auto">
+          <option value="">Tous les statuts</option>
+        </select>
+      </div>
+      <table style="margin-top:8px">
+        <thead><tr><th>Commande</th><th>Workflow</th><th>Statut</th></tr></thead>
+        <tbody id="instances"></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Simulateurs de partenaires</h2>
+      <p class="muted" style="margin:0 0 6px">Démonstration uniquement. Chaque opération répond selon le comportement choisi.</p>
+      <div id="behaviours"></div>
+      <h3>Rappels en attente (partenaires asynchrones)</h3>
+      <div id="pending"></div>
+    </section>
+  </div>
+
+  <div>
+    <section id="detail-section">
+      <div id="detail" class="empty">Sélectionnez une instance pour voir son avancement.</div>
+    </section>
+  </div>
+</main>
+
+<!-- Served from the Mermaid WebJar embedded in the application: no CDN needed. -->
+<script src="/webjars/mermaid/11.17.2/dist/mermaid.min.js"></script>
+<script type="module">
+const mermaid = window.mermaid;
+
+mermaid.initialize({ startOnLoad: false, securityLevel: "loose", flowchart: { htmlLabels: true, curve: "basis" } });
+
+const NODE_STATES = {
+  NOT_STARTED:                { label: "Non démarré",                    css: "--s-not-started" },
+  CALLING:                    { label: "En cours (appel)",               css: "--s-calling" },
+  WAITING_RETRY:              { label: "Nouvelle tentative prévue",      css: "--s-retry" },
+  AWAITING_CALLBACK:          { label: "En attente de réponse",          css: "--s-awaiting" },
+  SUCCEEDED:                  { label: "Succès",                         css: "--s-succeeded" },
+  SKIPPED:                    { label: "Ignoré",                         css: "--s-skipped" },
+  FAILED:                     { label: "Échec",                          css: "--s-failed" },
+  ABANDONED:                  { label: "Abandonné",                      css: "--s-abandoned" },
+  COMPENSATING:               { label: "Compensation en cours",          css: "--s-compensating" },
+  WAITING_COMPENSATION_RETRY: { label: "Compensation : nouvelle tentative", css: "--s-compensating" },
+  COMPENSATED:                { label: "Compensé",                       css: "--s-compensated" },
+  COMPENSATION_FAILED:        { label: "Compensation en échec",          css: "--s-compensation-failed" },
+};
+const INSTANCE_STATUSES = {
+  RUNNING:      { label: "En cours",              css: "--s-calling" },
+  STOPPING:     { label: "Arrêt en cours",        css: "--s-awaiting" },
+  COMPENSATING: { label: "Compensation en cours", css: "--s-compensating" },
+  COMPLETED:    { label: "Terminée",              css: "--s-succeeded" },
+  STOPPED:      { label: "Arrêtée",               css: "--s-skipped" },
+  FAILED:       { label: "Échouée (compensée)",   css: "--s-failed" },
+  IN_ANOMALY:   { label: "En anomalie",           css: "--s-compensation-failed" },
+};
+const JOURNAL = {
+  INSTANCE_STARTED: "Instance démarrée", NODE_STARTED: "Nœud démarré", NODE_SKIPPED: "Nœud ignoré",
+  CALL_ACCEPTED: "Appel acquitté (réponse attendue)", RESPONSE_RECEIVED: "Réponse reçue", RESPONSE_IGNORED: "Réponse ignorée",
+  CALLBACK_RECEIVED: "Rappel reçu", CALLBACK_IGNORED: "Rappel ignoré (tardif ou en double)", TIMED_OUT: "Délai expiré",
+  RETRY_SCHEDULED: "Nouvelle tentative prévue", NODE_SUCCEEDED: "Nœud réussi", NODE_FAILED: "Nœud en échec",
+  NODE_ABANDONED: "Nœud abandonné", ORDER_STATUS_CHANGED: "Commande mise à jour", WORKFLOW_STOPPING: "Arrêt du workflow",
+  COMPENSATION_STARTED: "Début des compensations", NODE_COMPENSATING: "Compensation lancée", NODE_COMPENSATED: "Nœud compensé",
+  NODE_COMPENSATION_FAILED: "Compensation en échec", INSTANCE_COMPLETED: "Instance terminée", INSTANCE_STOPPED: "Instance arrêtée",
+  INSTANCE_FAILED: "Instance échouée", INSTANCE_IN_ANOMALY: "Instance en anomalie",
+};
+const BEHAVIOURS = {
+  RESPOND: "Répond tout de suite (200)",
+  ACCEPT_THEN_CALLBACK: "Acquitte puis rappelle (202 + rappel)",
+  ACCEPT_AND_WAIT: "Acquitte, rappel manuel (202)",
+  REJECT: "Refuse (422)",
+  FAIL: "En panne (503)",
+};
+const DEFAULT_ORDER = {
+  prix: "1200.00", date: new Date().toISOString().slice(0, 10),
+  adresseLivraison: "12 rue des Lilas, Lyon", quantiteMateriel: "4",
+};
+
+const state = { definitions: [], instances: [], selectedId: null, detail: null, selectedNode: null };
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtTime = (iso) => iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" }) : "";
+const badge = (def, text) => `<span class="badge" style="background: var(${def?.css ?? "--s-not-started"})">${esc(text ?? def?.label)}</span>`;
+
+function countdown(iso) {
+  const ms = new Date(iso) - Date.now();
+  if (ms <= 0) return "échéance atteinte";
+  const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d > 0 ? `dans ${d} j ${h} h` : h > 0 ? `dans ${h} h ${m} min` : m > 0 ? `dans ${m} min ${s % 60} s` : `dans ${s % 60} s`;
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try { detail = (await response.json()).detail ?? detail; } catch { /* body is not JSON */ }
+    throw new Error(detail);
+  }
+  return response.status === 204 || response.status === 202 ? null : response.json();
+}
+
+// ------------------------------------------------------------------ start form
+async function loadDefinitions() {
+  state.definitions = await api("/api/workflows");
+  $("workflow").innerHTML = state.definitions.map((d) => `<option value="${esc(d.code)}">${esc(d.code)} (v${d.version})</option>`).join("");
+  $("order-id").value = `cmd-${Math.floor(Math.random() * 9000 + 1000)}`;
+  $("attributes").value = JSON.stringify(DEFAULT_ORDER, null, 2);
+}
+
+$("start-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("start-error").textContent = "";
+  try {
+    const attributes = JSON.parse($("attributes").value);
+    const result = await api(`/api/workflows/${encodeURIComponent($("workflow").value)}/instances`, {
+      method: "POST", body: JSON.stringify({ orderId: $("order-id").value, attributes }),
+    });
+    $("order-id").value = `cmd-${Math.floor(Math.random() * 9000 + 1000)}`;
+    await refreshInstances();
+    await select(result.instanceId);
+  } catch (error) {
+    $("start-error").textContent = error.message;
+  }
+});
+
+// ------------------------------------------------------------------ instance list
+$("status-filter").innerHTML += Object.entries(INSTANCE_STATUSES).map(([code, s]) => `<option value="${code}">${s.label}</option>`).join("");
+$("status-filter").addEventListener("change", renderInstances);
+
+async function refreshInstances() {
+  state.instances = await api("/api/instances");
+  renderInstances();
+}
+
+function renderInstances() {
+  const filter = $("status-filter").value;
+  const rows = state.instances.filter((i) => !filter || i.status === filter);
+  $("instances").innerHTML = rows.length === 0
+    ? `<tr><td colspan="3" class="empty">Aucune instance</td></tr>`
+    : rows.map((i) => `
+      <tr class="clickable ${i.id === state.selectedId ? "selected" : ""}" data-id="${esc(i.id)}">
+        <td><strong>${esc(i.orderId)}</strong><br><span class="muted">${esc(i.orderStatus)}</span></td>
+        <td>${esc(i.workflow)} <span class="muted">v${i.version}</span><br><span class="muted">${fmtTime(i.startedAt)}</span></td>
+        <td>${badge(INSTANCE_STATUSES[i.status])}</td>
+      </tr>`).join("");
+  document.querySelectorAll("#instances tr[data-id]").forEach((tr) => tr.addEventListener("click", () => select(tr.dataset.id)));
+}
+
+// ------------------------------------------------------------------ instance detail
+async function select(id) {
+  state.selectedId = id;
+  if (state.detail?.id !== id) state.selectedNode = null;
+  renderInstances();
+  await refreshDetail();
+}
+
+async function refreshDetail() {
+  if (!state.selectedId) return;
+  state.detail = await api(`/api/instances/${state.selectedId}`);
+  await renderDetail();
+}
+
+const graphId = (nodeId) => "n_" + nodeId.replace(/[^a-zA-Z0-9]/g, "_");
+
+function nodeLine(run) {
+  switch (run.state) {
+    case "AWAITING_CALLBACK": return `échéance ${fmtTime(run.at)}`;
+    case "WAITING_RETRY": return `tentative ${run.attempt} à ${fmtTime(run.at)}`;
+    case "CALLING": return run.attempt > 1 ? `tentative ${run.attempt}` : "";
+    case "SUCCEEDED": return fmtTime(run.at);
+    default: return "";
+  }
+}
+
+function graphDefinition(detail) {
+  const runs = Object.fromEntries(detail.nodes.map((n) => [n.id, n]));
+  const lines = ["flowchart LR"];
+  for (const node of detail.workflow.nodes) {
+    const run = runs[node.id];
+    const st = NODE_STATES[run.state];
+    const title = run.state === "SUCCEEDED" && run.tacit ? "Succès tacite" : st.label;
+    const extra = nodeLine(run);
+    const label = `<b>${esc(node.id)}</b><br/><span style='font-size:11px'>${esc(node.partner)} · ${node.mode === "ASYNCHRONOUS" ? "asynchrone" : "synchrone"}</span><br/><b>${esc(title)}</b>${extra ? `<br/><span style='font-size:11px'>${esc(extra)}</span>` : ""}`;
+    lines.push(`  ${graphId(node.id)}["${label.replace(/"/g, "&quot;")}"]:::${run.state}`);
+    lines.push(`  click ${graphId(node.id)} selectNodeFromGraph`);
+  }
+  for (const node of detail.workflow.nodes) {
+    for (const predecessor of node.after) {
+      const edge = node.condition ? `-- "si ${esc(node.condition.replace("order.status == ", "commande = "))}" -->` : "-->";
+      lines.push(`  ${graphId(predecessor)} ${edge} ${graphId(node.id)}`);
+    }
+  }
+  const css = getComputedStyle(document.documentElement);
+  for (const [code, st] of Object.entries(NODE_STATES)) {
+    const dashed = code === "SKIPPED" || code === "ABANDONED" ? ",stroke-dasharray:4 3" : "";
+    const strong = code === "FAILED" || code === "COMPENSATION_FAILED" ? ",stroke:#c0392b,stroke-width:2px" : ",stroke:#8a96a3";
+    lines.push(`  classDef ${code} fill:${css.getPropertyValue(st.css).trim()},color:#1d2330${strong}${dashed}`);
+  }
+  return lines.join("\n");
+}
+
+window.selectNodeFromGraph = (graphNodeId) => {
+  const node = state.detail?.workflow.nodes.find((n) => graphId(n.id) === graphNodeId);
+  if (node) { state.selectedNode = node.id; renderNodeDetail(); }
+};
+
+let renderCounter = 0;
+async function renderDetail() {
+  const d = state.detail;
+  const remainingDeadlines = d.nodes.filter((n) => n.state === "AWAITING_CALLBACK");
+  $("detail").className = "";
+  $("detail").innerHTML = `
+    <div class="row" style="justify-content: space-between">
+      <h2 style="margin:0">Commande ${esc(d.order.id)} · ${esc(d.workflow.code)} v${d.workflow.version}</h2>
+      ${badge(INSTANCE_STATUSES[d.status])}
+    </div>
+    <div class="kv" style="margin-top:10px">
+      <div>Statut de la commande</div><div><strong>${esc(d.order.status)}</strong></div>
+      <div>Instance</div><div class="mono">${esc(d.id)}</div>
+      <div>Démarrée</div><div>${fmtTime(d.startedAt)}</div>
+      ${remainingDeadlines.map((n) => `<div>Échéance ${esc(n.id)}</div><div><span class="countdown" data-deadline="${esc(n.at)}"></span></div>`).join("")}
+    </div>
+    <h3>Graphe</h3>
+    <div id="graph"></div>
+    <div class="legend">${Object.entries(NODE_STATES).map(([, st]) => badge(st)).join("")}</div>
+    <div class="grid2">
+      <div><h3>Nœud sélectionné</h3><div id="node-detail" class="empty">Cliquez sur un nœud du graphe.</div></div>
+      <div><h3>Données de la commande</h3><div class="kv">${Object.entries(d.order.attributes).map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join("")}</div></div>
+    </div>
+    <h3>Journal</h3>
+    <div class="journal"><table>
+      <thead><tr><th>Heure</th><th>Nœud</th><th>Événement</th><th>Détail</th></tr></thead>
+      <tbody>${[...d.journal].reverse().map((e) => `
+        <tr><td class="muted" style="white-space:nowrap">${fmtTime(e.at)}</td><td>${esc(e.node ?? "")}</td>
+        <td>${esc(JOURNAL[e.kind] ?? e.kind)}</td><td class="muted">${esc(e.detail)}</td></tr>`).join("")}</tbody>
+    </table></div>`;
+  const { svg, bindFunctions } = await mermaid.render(`graph-svg-${++renderCounter}`, graphDefinition(d));
+  $("graph").innerHTML = svg;
+  bindFunctions?.($("graph"));
+  renderNodeDetail();
+  tickCountdowns();
+}
+
+function renderNodeDetail() {
+  const d = state.detail;
+  if (!d || !state.selectedNode || !$("node-detail")) return;
+  const def = d.workflow.nodes.find((n) => n.id === state.selectedNode);
+  const run = d.nodes.find((n) => n.id === state.selectedNode);
+  const st = NODE_STATES[run.state];
+  const json = (o) => Object.keys(o).length ? `<span class="mono">${esc(JSON.stringify(o))}</span>` : `<span class="muted">—</span>`;
+  $("node-detail").className = "";
+  $("node-detail").innerHTML = `
+    <div class="kv">
+      <div>Nœud</div><div><strong>${esc(def.id)}</strong></div>
+      <div>Partenaire</div><div>${esc(def.partner)} / ${esc(def.operation)} (${def.mode === "ASYNCHRONOUS" ? "asynchrone" : "synchrone"})</div>
+      <div>État</div><div>${badge(st, run.state === "SUCCEEDED" && run.tacit ? "Succès tacite" : st.label)}</div>
+      ${run.attempt ? `<div>Tentative</div><div>${run.attempt} / ${def.maxAttempts}</div>` : ""}
+      ${run.state === "AWAITING_CALLBACK" ? `<div>Échéance</div><div>${fmtTime(run.at)} · <span class="countdown" data-deadline="${esc(run.at)}"></span></div>` : ""}
+      ${run.state === "WAITING_RETRY" || run.state === "WAITING_COMPENSATION_RETRY" ? `<div>Prochaine tentative</div><div>${fmtTime(run.at)} · <span class="countdown" data-deadline="${esc(run.at)}"></span></div>` : ""}
+      ${def.condition ? `<div>Condition</div><div class="mono">${esc(def.condition)}</div>` : ""}
+      <div>Compensation</div><div>${esc(def.compensation ?? "aucune")}</div>
+      <div>Entrées envoyées</div><div>${json(run.inputs)}</div>
+      <div>Sorties reçues</div><div>${json(run.outputs)}</div>
+      ${run.reason ? `<div>Raison</div><div>${esc(run.reason)}</div>` : ""}
+      ${run.lastError ? `<div>Dernière erreur</div><div class="error">${esc(run.lastError)}</div>` : ""}
+    </div>`;
+  tickCountdowns();
+}
+
+function tickCountdowns() {
+  document.querySelectorAll("[data-deadline]").forEach((el) => {
+    const text = countdown(el.dataset.deadline);
+    el.textContent = text === "échéance atteinte" ? text : (el.closest("#node-detail") ? text : `réponse attendue ${text}`);
+  });
+}
+setInterval(tickCountdowns, 1000);
+
+// ------------------------------------------------------------------ simulators
+async function refreshSimulators() {
+  const [behaviours, pending] = await Promise.all([api("/simulators/behaviours"), api("/simulators/pending")]);
+  $("behaviours").innerHTML = behaviours.map((b, i) => `
+    <div style="border-top:1px solid var(--border); padding:6px 0">
+      <div class="mono">${esc(b.partner)}/${esc(b.operation)}</div>
+      <div class="row" style="flex-wrap:nowrap; margin-top:3px">
+        <select data-i="${i}" class="b-kind" style="flex:1; min-width:0">${Object.entries(BEHAVIOURS).map(([k, l]) => `<option value="${k}" ${k === b.kind ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <input data-i="${i}" class="b-status" value="${esc(b.status)}" title="Statut renvoyé" style="width:150px">
+        <button class="small secondary b-save" data-i="${i}">OK</button>
+      </div>
+    </div>`).join("");
+  document.querySelectorAll(".b-save").forEach((button) => button.addEventListener("click", async () => {
+    const i = button.dataset.i, b = behaviours[i];
+    const kind = document.querySelector(`.b-kind[data-i="${i}"]`).value;
+    const status = document.querySelector(`.b-status[data-i="${i}"]`).value;
+    await api(`/simulators/behaviours/${b.partner}/${b.operation}`, { method: "PUT", body: JSON.stringify({ ...b, kind, status }) });
+    button.textContent = "✓";
+    setTimeout(refreshSimulators, 600);
+  }));
+
+  $("pending").innerHTML = pending.length === 0 ? `<p class="empty">Aucun rappel en attente.</p>` : pending.map((p) => {
+    const instance = p.callbackUrl.split("/api/callbacks/")[1]?.split("/")[0] ?? "";
+    const isStudy = p.key.partner === "student";
+    return `
+    <div style="border-top:1px solid var(--border); padding:8px 0">
+      <div><strong class="mono">${esc(p.id)}</strong> ${esc(p.key.partner)}/${esc(p.key.operation)}
+        <span class="muted">· reçu ${fmtTime(p.receivedAt)}${p.callbacksSent ? ` · ${p.callbacksSent} rappel(s) envoyé(s) (${esc(p.lastStatus)})` : ""}</span></div>
+      <div class="muted mono" style="font-size:11px">instance ${esc(instance)}</div>
+      <div class="row" style="margin-top:4px">
+        ${isStudy ? `
+          <button class="small p-send" data-id="${esc(p.id)}" data-status="commande_valide_juridique">Valider</button>
+          <button class="small danger p-send" data-id="${esc(p.id)}" data-status="commande_refusee_juridique">Refuser</button>` : `
+          <input class="p-status" data-id="${esc(p.id)}" value="livre" style="width:140px">
+          <button class="small p-send-custom" data-id="${esc(p.id)}">Rappeler</button>`}
+        <button class="small secondary p-forget" data-id="${esc(p.id)}">Retirer</button>
+      </div>
+    </div>`;
+  }).join("");
+  document.querySelectorAll(".p-send").forEach((b) => b.addEventListener("click", () => sendCallback(b.dataset.id, b.dataset.status)));
+  document.querySelectorAll(".p-send-custom").forEach((b) => b.addEventListener("click", () =>
+    sendCallback(b.dataset.id, document.querySelector(`.p-status[data-id="${b.dataset.id}"]`).value)));
+  document.querySelectorAll(".p-forget").forEach((b) => b.addEventListener("click", async () => {
+    await api(`/simulators/pending/${b.dataset.id}`, { method: "DELETE" });
+    refreshSimulators();
+  }));
+}
+
+async function sendCallback(id, status) {
+  await api(`/simulators/pending/${id}/callback`, { method: "POST", body: JSON.stringify({ status }) });
+  refreshSimulators();
+}
+
+// ------------------------------------------------------------------ real time
+let refreshScheduled = false;
+function scheduleRefresh() {
+  if (refreshScheduled) return;
+  refreshScheduled = true;
+  setTimeout(async () => {
+    refreshScheduled = false;
+    await Promise.all([refreshInstances(), refreshDetail(), refreshSimulators()]);
+  }, 150);
+}
+
+function connect() {
+  const events = new EventSource("/api/events");
+  events.addEventListener("connected", () => { $("live-dot").classList.add("on"); $("live-label").textContent = "temps réel"; });
+  events.addEventListener("instance-changed", scheduleRefresh);
+  events.onerror = () => { $("live-dot").classList.remove("on"); $("live-label").textContent = "reconnexion…"; };
+}
+
+await loadDefinitions();
+await Promise.all([refreshInstances(), refreshSimulators()]);
+if (state.instances.length) await select(state.instances[0].id);
+connect();
+</script>
+</body>
+</html>

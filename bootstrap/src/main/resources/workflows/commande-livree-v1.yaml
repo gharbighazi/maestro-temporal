@@ -1,0 +1,44 @@
+# Exemple 2 (imaginé) : student, puis uber et assureur en parallèle, puis transporteur.
+code: commande-livree
+version: 1
+order-status-on-failure: ANNULEE
+order-status-on-anomaly: EN_ANOMALIE
+nodes:
+  - id: etude-financiere
+    canonical: student.etude-financiere
+    order-status-on-start: EN_ETUDE
+    inputs:
+      prix: order.prix
+      dateCommande: order.date
+      adresseLivraison: order.adresseLivraison
+    outcomes:
+      - { on-status: commande_valide_juridique, decision: CONTINUE, order-status: VALIDEE_JURIDIQUEMENT }
+      - { on-status: commande_refusee_juridique, decision: STOP, order-status: REFUSEE_JURIDIQUEMENT }
+      - { on-timeout: true, decision: CONTINUE, order-status: VALIDEE_JURIDIQUEMENT }
+
+  - id: reservation-materiel
+    canonical: uber.reservation-materiel
+    after: [etude-financiere]
+    inputs:
+      quantite: order.quantiteMateriel
+      adresseLivraison: order.adresseLivraison
+    outcomes:
+      - { on-status: materiel_reserve, decision: CONTINUE }
+
+  - id: assurance
+    canonical: assureur.assurance
+    after: [etude-financiere]
+    inputs:
+      prix: order.prix
+    outcomes:
+      - { on-status: assure, decision: CONTINUE }
+
+  - id: livraison
+    canonical: transporteur.livraison
+    after: [reservation-materiel, assurance]
+    order-status-on-start: EN_LIVRAISON
+    inputs:
+      reservation: nodes.reservation-materiel.reservationId
+      adresseLivraison: order.adresseLivraison
+    outcomes:
+      - { on-status: livre, decision: CONTINUE, order-status: LIVREE }

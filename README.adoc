@@ -1,31 +1,51 @@
 = Maestro
 :toc: macro
 
-Orchestration de workflows d'actions qui appellent des partenaires (en synchrone et en asynchrone) et font évoluer le cycle de vie d'une commande.
+Orchestrateur de workflows : chaque workflow est un graphe de nœuds canoniques ; chaque nœud appelle un partenaire, en synchrone ou en asynchrone, et fait évoluer la commande. L'avancement est visible en temps réel.
+
+*Statut : prototype.*
 
 toc::[]
 
-== Documentation
+== Lancer le prototype
 
-La documentation d'expression du besoin se trouve dans link:docs/index.adoc[`docs/`]. Elle est écrite en AsciiDoc et les diagrammes UML sont en PlantUML, intégrés directement dans les fichiers `.adoc`.
+Prérequis : Java 21 et Maven 3.9.
 
 [source,bash]
 ----
-bundle install     # une fois : versions figées dans Gemfile.lock (nécessite Ruby et Java)
-make html          # ou : make html-docker (image Docker officielle asciidoctor)
-open build/docs/index.html
+mvn verify                                               # compile et exécute tous les tests
+java -jar bootstrap/target/maestro-bootstrap-0.1.0-SNAPSHOT.jar
 ----
 
-La CI GitHub (`.github/workflows/docs.yml`) génère la doc à chaque push ou pull request qui touche `docs/`. Le HTML est téléchargeable dans l'onglet *Actions*, artefact `documentation-html`. Le build échoue si un diagramme PlantUML est invalide ou si un include est cassé.
+Ouvrir http://localhost:8080/ :
 
-Pour la prévisualisation dans l'IDE, utilisez le plugin AsciiDoc (IntelliJ ou VS Code) avec Kroki ou PlantUML activé.
+* démarrer une commande sur `commande-standard` (student → uber) ou `commande-livree` (branches parallèles) ;
+* dans le panneau *Simulateurs*, valider ou refuser l'étude de student, ou mettre uber en panne pour voir les relances et la compensation ;
+* sans réponse de student, la commande est validée tacitement au bout de *60 secondes*. C'est un réglage de démonstration : le délai réel est de 3 jours.
 
-== Organisation
+== Organisation du code
+
+Architecture hexagonale, une couche par module Maven (voir l'ADR-0002 dans la documentation) :
 
 [cols="1,3"]
 |===
-| `docs/index.adoc` | Document maître, qui inclut tous les chapitres
-| `docs/chapitres/` | Un fichier par chapitre (contexte, glossaire, cycle de vie, workflows…)
-| `docs/modeles/`   | Fiches à dupliquer : une par partenaire, une par action
-| `docs/adr/`       | Architecture Decision Records : les décisions et leur justification
+| `domain/` | Modèle et règles du moteur (graphe, agrégat `WorkflowInstance`). Kotlin pur, sans framework.
+| `application/` | Cas d'usage et ports (entrants et sortants).
+| `adapters/definitions` | Lecture des workflows YAML (`bootstrap/src/main/resources/workflows/`).
+| `adapters/persistence` | Stockage JDBC des instances (document JSON, verrouillage optimiste).
+| `adapters/partners` | Appels HTTP aux partenaires.
+| `adapters/rest` | API REST, réception des rappels, flux temps réel (SSE).
+| `simulators/` | Partenaires simulés, pour la démonstration et les tests uniquement.
+| `bootstrap/` | Application Spring Boot : configuration, planificateur des échéances, écran de suivi.
 |===
+
+== Documentation
+
+L'expression du besoin se trouve dans link:docs/index.adoc[`docs/`] : AsciiDoc avec diagrammes PlantUML.
+
+[source,bash]
+----
+bundle install && make html    # ou : make html-docker
+----
+
+La CI (`.github/workflows/`) compile et teste le code (`build.yml`) et génère la documentation HTML (`docs.yml`). Les résultats sont téléchargeables dans l'onglet *Actions*.

@@ -1,0 +1,75 @@
+package dev.maestro.application.usecase
+
+import dev.maestro.application.UnknownNode
+import dev.maestro.application.UnknownWorkflow
+import dev.maestro.application.UnknownWorkflowInstance
+import dev.maestro.application.port.inbound.GetWorkflowInstance
+import dev.maestro.application.port.inbound.ListWorkflowDefinitions
+import dev.maestro.application.port.inbound.ListWorkflowInstances
+import dev.maestro.application.port.inbound.ReceiveCallback
+import dev.maestro.application.port.inbound.ReceiveCallbackCommand
+import dev.maestro.application.port.inbound.StartWorkflow
+import dev.maestro.application.port.inbound.StartWorkflowCommand
+import dev.maestro.application.port.inbound.WakeUpDueInstances
+import dev.maestro.application.port.outbound.WorkflowDefinitions
+import dev.maestro.application.port.outbound.WorkflowInstances
+import dev.maestro.domain.definition.WorkflowDefinition
+import dev.maestro.domain.execution.WorkflowInstance
+import dev.maestro.domain.execution.WorkflowInstanceId
+import dev.maestro.domain.order.Order
+import java.time.Clock
+
+class StartWorkflowUseCase(
+    private val definitions: WorkflowDefinitions,
+    private val updater: InstanceUpdater,
+    private val clock: Clock,
+) : StartWorkflow {
+    override fun start(command: StartWorkflowCommand): WorkflowInstanceId {
+        val definition = definitions.latest(command.workflowCode) ?: throw UnknownWorkflow(command.workflowCode)
+        val order = Order.create(command.orderId, command.orderAttributes)
+        val instance = WorkflowInstance.start(WorkflowInstanceId.random(), definition, order, clock.instant())
+        updater.create(instance)
+        return instance.id
+    }
+}
+
+class ReceiveCallbackUseCase(
+    private val updater: InstanceUpdater,
+) : ReceiveCallback {
+    override fun receive(command: ReceiveCallbackCommand) {
+        updater.update(command.instanceId) { instance, now ->
+            if (!instance.definition.contains(command.nodeId)) throw UnknownNode(command.instanceId, command.nodeId)
+            instance.recordCallback(command.nodeId, command.status, command.outputs, now)
+        }
+    }
+}
+
+class WakeUpDueInstancesUseCase(
+    private val instances: WorkflowInstances,
+    private val updater: InstanceUpdater,
+    private val clock: Clock,
+) : WakeUpDueInstances {
+    override fun wakeUpDueInstances(): Int {
+        val due = instances.findIdsToWakeUpAt(clock.instant())
+        due.forEach { id -> updater.update(id) { instance, now -> instance.wakeUp(now) } }
+        return due.size
+    }
+}
+
+class ListWorkflowInstancesUseCase(
+    private val instances: WorkflowInstances,
+) : ListWorkflowInstances {
+    override fun listInstances(): List<WorkflowInstance> = instances.findAll().sortedByDescending { it.startedAt }
+}
+
+class GetWorkflowInstanceUseCase(
+    private val instances: WorkflowInstances,
+) : GetWorkflowInstance {
+    override fun getInstance(id: WorkflowInstanceId): WorkflowInstance = instances.findById(id) ?: throw UnknownWorkflowInstance(id)
+}
+
+class ListWorkflowDefinitionsUseCase(
+    private val definitions: WorkflowDefinitions,
+) : ListWorkflowDefinitions {
+    override fun listDefinitions(): List<WorkflowDefinition> = definitions.allLatest().sortedBy { it.id.code }
+}

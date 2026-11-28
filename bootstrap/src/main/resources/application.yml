@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: maestro
+  datasource:
+    # Prototype: embedded H2 database stored in ./data (instances survive a restart).
+    url: jdbc:h2:file:./data/maestro
+    username: sa
+    password: ""
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: 8080
+
+maestro:
+  callback-base-url: http://localhost:{port}
+  partners:
+    student: { base-url: "http://localhost:{port}/simulators/student" }
+    uber: { base-url: "http://localhost:{port}/simulators/uber" }
+    assureur: { base-url: "http://localhost:{port}/simulators/assureur" }
+    transporteur: { base-url: "http://localhost:{port}/simulators/transporteur" }
+  # Demo: the 3-day deadline of student becomes 60 seconds. Remove in production.
+  max-callback-timeout: PT60S
+  wake-up-interval: 1s
+  partner-timeout: 10s
+  simulators:
+    enabled: true
+
+logging:
+  level:
+    dev.maestro: INFO

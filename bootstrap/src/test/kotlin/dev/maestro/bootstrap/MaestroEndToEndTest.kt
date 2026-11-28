@@ -1,0 +1,155 @@
+package dev.maestro.bootstrap
+
+import dev.partnersim.Behaviour
+import dev.partnersim.BehaviourKind
+import dev.partnersim.OperationKey
+import dev.partnersim.PartnerSimulator
+import org.assertj.core.api.Assertions.assertThat
+import org.awaitility.kotlin.atMost
+import org.awaitility.kotlin.await
+import org.awaitility.kotlin.untilAsserted
+import org.awaitility.kotlin.withPollInterval
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.http.MediaType
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
+import java.time.Duration
+
+/**
+ * The scenarios of docs/chapitres/11-prototype.adoc through the real HTTP API, the real database
+ * and the embedded partner simulators. Deadlines are shortened (3 days → 2 seconds).
+ */
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = [
+        "spring.datasource.url=jdbc:h2:mem:e2e;DB_CLOSE_DELAY=-1",
+        "maestro.max-callback-timeout=PT2S",
+        "maestro.wake-up-interval=200ms",
+    ],
+)
+class MaestroEndToEndTest {
+    @LocalServerPort
+    private var port: Int = 0
+
+    @Autowired
+    private lateinit var simulator: PartnerSimulator
+
+    private val client by lazy { RestClient.create("http://localhost:$port") }
+
+    private val study = OperationKey("student", "etude-financiere")
+    private val reservation = OperationKey("uber", "reservation-materiel")
+
+    @BeforeEach
+    fun resetSimulators() {
+        PartnerSimulator.DEFAULT_BEHAVIOURS.forEach(simulator::configure)
+        simulator.pendingRequests().forEach { simulator.forget(it.id) }
+    }
+
+    private fun startOrder(orderId: String): String {
+        val response =
+            client.post().uri("/api/workflows/commande-standard/instances")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(
+                    mapOf(
+                        "orderId" to orderId,
+                        "attributes" to
+                            mapOf(
+                                "prix" to "1200.00",
+                                "date" to "2026-11-28",
+                                "adresseLivraison" to "12 rue des Lilas",
+                                "quantiteMateriel" to "4",
+                            ),
+                    ),
+                )
+                .retrieve().body<Map<String, String>>()
+        return checkNotNull(response?.get("instanceId"))
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun instance(id: String): Map<String, Any?> = checkNotNull(client.get().uri("/api/instances/$id").retrieve().body<Map<String, Any?>>())
+
+    private fun orderStatus(id: String) = (instance(id)["order"] as Map<*, *>)["status"]
+
+    private fun eventually(assertion: () -> Unit) = await withPollInterval Duration.ofMillis(100) atMost Duration.ofSeconds(15) untilAsserted assertion
+
+    private fun pendingStudyFor(instanceId: String) = simulator.pendingRequests().single { it.callbackUrl.path.contains(instanceId) }
+
+    @Test
+    fun `nominal case - student validates, uber reserves`() {
+        val id = startOrder("cmd-e2e-1")
+        eventually { assertThat(orderStatus(id)).isEqualTo("EN_ETUDE") }
+
+        simulator.sendCallback(pendingStudyFor(id).id, "commande_valide_juridique")
+
+        eventually {
+            assertThat(instance(id)["status"]).isEqualTo("COMPLETED")
+            assertThat(orderStatus(id)).isEqualTo("MATERIEL_RESERVE")
+        }
+        val uberCall = simulator.receivedRequests().first { it.key == reservation }
+        assertThat(uberCall.body).isEqualTo(mapOf("quantite" to "4", "adresseLivraison" to "12 rue des Lilas"))
+        assertThat(uberCall.idempotencyKey).isEqualTo("$id:reservation-materiel:call")
+    }
+
+    @Test
+    fun `tacit validation - no answer from student before the deadline`() {
+        val id = startOrder("cmd-e2e-2")
+
+        eventually {
+            assertThat(instance(id)["status"]).isEqualTo("COMPLETED")
+            assertThat(orderStatus(id)).isEqualTo("MATERIEL_RESERVE")
+        }
+
+        // late refusal: ignored (Q-04)
+        simulator.sendCallback(pendingStudyFor(id).id, "commande_refusee_juridique")
+        eventually {
+            @Suppress("UNCHECKED_CAST")
+            val journal = instance(id)["journal"] as List<Map<String, Any?>>
+            assertThat(journal.map { it["kind"] }).contains("CALLBACK_IGNORED")
+        }
+        assertThat(orderStatus(id)).isEqualTo("MATERIEL_RESERVE")
+    }
+
+    @Test
+    fun `legal refusal stops the workflow`() {
+        val id = startOrder("cmd-e2e-3")
+        eventually { assertThat(simulator.pendingRequests().any { it.callbackUrl.path.contains(id) }).isTrue() }
+
+        simulator.sendCallback(pendingStudyFor(id).id, "commande_refusee_juridique")
+
+        eventually {
+            assertThat(instance(id)["status"]).isEqualTo("STOPPED")
+            assertThat(orderStatus(id)).isEqualTo("REFUSEE_JURIDIQUEMENT")
+        }
+        assertThat(simulator.receivedRequests().none { it.key == reservation && it.idempotencyKey?.startsWith(id) == true }).isTrue()
+    }
+
+    @Test
+    fun `reservation failure compensates the study`() {
+        simulator.configure(reservation, Behaviour(BehaviourKind.REJECT, reason = "matériel indisponible"))
+        val id = startOrder("cmd-e2e-4")
+        eventually { assertThat(simulator.pendingRequests().any { it.callbackUrl.path.contains(id) }).isTrue() }
+
+        simulator.sendCallback(pendingStudyFor(id).id, "commande_valide_juridique")
+
+        eventually {
+            assertThat(instance(id)["status"]).isEqualTo("FAILED")
+            assertThat(orderStatus(id)).isEqualTo("ANNULEE")
+        }
+        val cancellation = simulator.receivedRequests().first { it.key == OperationKey("student", "annuler-etude") }
+        assertThat(cancellation.idempotencyKey).isEqualTo("$id:etude-financiere:compensation")
+        assertThat((cancellation.body["outputs"] as Map<*, *>)["etudeId"]).isNotNull()
+    }
+
+    @Test
+    fun `the visualisation page and the definitions are served`() {
+        val page = client.get().uri("/").retrieve().body<String>()
+        assertThat(page).contains("Maestro · suivi des workflows")
+
+        val definitions = client.get().uri("/api/workflows").retrieve().body<List<Map<String, Any?>>>()
+        assertThat(definitions!!.map { it["code"] }).containsExactlyInAnyOrder("commande-standard", "commande-livree")
+    }
+}

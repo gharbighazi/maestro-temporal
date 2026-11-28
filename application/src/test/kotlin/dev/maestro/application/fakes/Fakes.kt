@@ -1,0 +1,82 @@
+package dev.maestro.application.fakes
+
+import dev.maestro.application.port.outbound.PartnerGateway
+import dev.maestro.application.port.outbound.WorkflowDefinitions
+import dev.maestro.application.port.outbound.WorkflowInstances
+import dev.maestro.domain.definition.PartnerOperation
+import dev.maestro.domain.definition.WorkflowDefinition
+import dev.maestro.domain.definition.WorkflowDefinitionId
+import dev.maestro.domain.execution.Action
+import dev.maestro.domain.execution.PartnerResponse
+import dev.maestro.domain.execution.WorkflowInstance
+import dev.maestro.domain.execution.WorkflowInstanceId
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+class InMemoryWorkflowInstances : WorkflowInstances {
+    private val store = linkedMapOf<WorkflowInstanceId, WorkflowInstance>()
+
+    override fun save(instance: WorkflowInstance) {
+        store[instance.id] = instance
+    }
+
+    override fun findById(id: WorkflowInstanceId) = store[id]
+
+    override fun findAll() = store.values.toList()
+
+    override fun findIdsToWakeUpAt(now: Instant) =
+        store.values
+            .filter { !it.status.isFinal }
+            .filter { instance -> instance.nextWakeUp()?.let { !it.isAfter(now) } ?: false }
+            .map { it.id }
+}
+
+class InMemoryWorkflowDefinitions(vararg definitions: WorkflowDefinition) : WorkflowDefinitions {
+    private val all = definitions.toList()
+
+    override fun latest(code: String) = all.filter { it.id.code == code }.maxByOrNull { it.id.version }
+
+    override fun get(id: WorkflowDefinitionId) = all.firstOrNull { it.id == id }
+
+    override fun allLatest() = all.groupBy { it.id.code }.values.map { versions -> versions.maxBy { it.id.version } }
+}
+
+/** Partner whose answers are scripted per operation; records every call it receives. */
+class ScriptedPartnerGateway : PartnerGateway {
+    private val scripts = mutableMapOf<PartnerOperation, ArrayDeque<() -> PartnerResponse>>()
+    val received = mutableListOf<Action>()
+
+    fun whenCalled(
+        operation: PartnerOperation,
+        vararg responses: () -> PartnerResponse,
+    ) {
+        scripts.getOrPut(operation) { ArrayDeque() }.addAll(responses)
+    }
+
+    fun receivedFor(operation: PartnerOperation) = received.filter { it.operation == operation }
+
+    override fun call(action: Action.CallPartner) = answer(action)
+
+    override fun compensate(action: Action.Compensate) = answer(action)
+
+    private fun answer(action: Action): PartnerResponse {
+        received += action
+        val script = scripts[action.operation]?.removeFirstOrNull() ?: error("No scripted response for ${action.operation}")
+        return script()
+    }
+}
+
+class MutableClock(private var now: Instant) : Clock() {
+    fun advanceBy(duration: Duration) {
+        now += duration
+    }
+
+    override fun instant(): Instant = now
+
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+
+    override fun withZone(zone: ZoneId?): Clock = this
+}

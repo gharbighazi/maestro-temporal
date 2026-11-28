@@ -66,60 +66,46 @@ endif
 @enduml
 ....
 
-=== Définition déclarative proposée
+=== Définition déclarative (YAML)
 
-Pour le prototype, un workflow serait décrit en YAML : il est lisible, versionnable, et la visualisation peut l'afficher directement.
+Les workflows sont décrits en YAML par les développeurs (Q-12). Les extraits ci-dessous sont *inclus directement depuis les fichiers du prototype* (`bootstrap/src/main/resources/workflows/`) : la documentation ne peut pas diverger du code.
 
-CAUTION: *Proposition.* La syntaxe est indicative ; elle sera affinée pendant le prototype.
-
+.Catalogue des nœuds canoniques (`catalogue.yaml`)
 [source,yaml]
 ----
-# Catalogue des nœuds canoniques (défini une fois)
-noeuds-canoniques:
-  student.etude-financiere:
-    partenaire: student
-    mode: asynchrone
-    entrees: [prix, dateCommande, adresseLivraison]
-    sorties: [statut]
-    delai-max: P3D                  # 3 jours (ISO-8601)
-    a-expiration: SUCCES_TACITE     # ou ECHEC
-    compensation: student.annuler-etude
-
-  uber.reservation-materiel:
-    partenaire: uber
-    mode: synchrone
-    entrees: [quantite, adresseLivraison]
-    sorties: [statut]
-    delai-max: PT30S
-    a-expiration: ECHEC
-    compensation: null              # à confirmer (voir questions ouvertes)
-
-# Workflow (graphe)
-workflow:
-  code: commande-standard
-  version: 1
-  noeuds:
-    etude-financiere:
-      canonique: student.etude-financiere
-      entrees:
-        prix:             $.commande.prix
-        dateCommande:     $.commande.date
-        adresseLivraison: $.commande.adresseLivraison
-      sorties:
-        - si: statut == 'commande_valide_juridique' or tacite
-          maj-commande: { statut: VALIDEE_JURIDIQUEMENT }
-
-    reservation-materiel:
-      canonique: uber.reservation-materiel
-      apres: [etude-financiere]
-      condition: $.commande.statut == 'VALIDEE_JURIDIQUEMENT'
-      entrees:
-        quantite:         $.commande.quantiteMateriel
-        adresseLivraison: $.commande.adresseLivraison
-      sorties:
-        - si: statut == 'materiel_reserve'
-          maj-commande: { statut: MATERIEL_RESERVE }
+include::../../bootstrap/src/main/resources/workflows/catalogue.yaml[]
 ----
+
+.Workflow de l'exemple 1 (`commande-standard-v1.yaml`)
+[source,yaml]
+----
+include::../../bootstrap/src/main/resources/workflows/commande-standard-v1.yaml[]
+----
+
+[cols="1,3", options="header"]
+|===
+| Élément | Signification
+
+| `inputs`
+| D'où vient chaque paramètre du nœud canonique : `order.<attribut>`, `order.status` ou `nodes.<nœud>.<sortie>` (sortie d'un nœud *ancêtre* uniquement, vérifié au chargement).
+
+| `outcomes`
+| Ce que signifie chaque réponse : `on-status: <statut>` ou `on-timeout: true` ; `decision` vaut `CONTINUE` (succès), `STOP` (succès, mais le workflow s'arrête sans compensation, comme pour un refus juridique) ou `FAIL` (échec, donc compensation). Un statut non prévu est un échec.
+
+| `order-status`, `order-status-on-start`
+| Mise à jour de la commande quand le nœud se termine ou démarre.
+
+| `condition`
+| Le nœud n'est exécuté que si la valeur est égale à celle attendue ; sinon il est *ignoré*, ainsi que ses successeurs.
+
+| `order-status-on-failure`, `order-status-on-anomaly`
+| Statut de la commande quand le workflow échoue (après compensation) ou passe en anomalie.
+
+| `retry`
+| Relances des erreurs techniques (Q-05) : nombre maximal de tentatives et attente initiale, doublée à chaque tentative. La même politique s'applique à la compensation.
+|===
+
+Chaque version d'un workflow est un fichier distinct (`<code>-v<version>.yaml`). Une instance garde la version avec laquelle elle a démarré.
 
 [[exemple-etendu]]
 == Exemple 2 (imaginé) : séquentiel et parallèle

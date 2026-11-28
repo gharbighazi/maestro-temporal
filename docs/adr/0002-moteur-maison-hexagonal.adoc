@@ -1,0 +1,64 @@
+[[adr-0002]]
+= ADR-0002 : Moteur de workflow maison, en architecture hexagonale
+
+[horizontal]
+Statut:: Accepté
+Date:: 2026-11-28
+
+== Contexte
+
+Réponses Q-10 et Q-11 : on développe notre propre moteur, en Kotlin et Spring Boot, selon les pratiques du skill _kotlin-craftsmanship_ : architecture hexagonale, DDD, TDD.
+
+== Décision
+
+[plantuml, architecture, svg]
+....
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+package "bootstrap" {
+  [Configuration Spring\nplanificateur des échéances\nécran de suivi (HTML)] as bootC
+}
+package "adapters" {
+  [rest\n(API, rappels, SSE)] as restC
+  [definitions\n(YAML)] as defsC
+  [persistence\n(JDBC, document JSON)] as persistC
+  [partners\n(HTTP)] as partnersC
+}
+package "application" {
+  [cas d'usage\nports entrants / sortants] as appC
+}
+package "domain" {
+  [WorkflowDefinition\nWorkflowInstance (agrégat)\nrègles R1 à R10] as domainC
+}
+[simulators\n(démo uniquement)] as simC
+
+restC --> appC
+defsC ..|> appC
+persistC ..|> appC
+partnersC ..|> appC
+appC --> domainC
+bootC --> restC
+bootC --> defsC
+bootC --> persistC
+bootC --> partnersC
+bootC --> simC
+partnersC ..> simC : HTTP
+@enduml
+....
+
+* *Le domaine porte toutes les règles et ne fait aucune entrée/sortie.* L'agrégat `WorkflowInstance` reçoit des événements (réponse, rappel, échéance) et produit des *actions* (appeler un partenaire, compenser) que la couche application exécute. Les règles se testent donc sans mock ni horloge réelle.
+* *Les dépendances pointent vers le domaine.* Le découpage en modules Maven (`domain` ← `application` ← `adapters/*` ← `bootstrap`) l'impose à la compilation, et le test ArchUnit `HexagonalArchitectureTest` le vérifie.
+* *Une instance est stockée comme un document JSON*, avec un numéro de version pour le verrouillage optimiste. Les seules colonnes sont celles que le moteur interroge (statut, prochaine échéance).
+* *Les échéances sont persistées* (prochaine échéance de chaque instance). Un planificateur les réveille chaque seconde, donc une attente de 3 jours survit aux redémarrages.
+* *Les appels partenaires s'exécutent sur des threads virtuels.* Les modifications d'une même instance sont sérialisées par un verrou ; des instances différentes avancent en parallèle.
+
+== Conséquences et limites connues du prototype
+
+* *Une seule instance de l'application* : le verrou par instance est local à la JVM. Pour plusieurs nœuds, il faudra un verrou en base (`SELECT … FOR UPDATE` ou version optimiste avec relecture), ou une file de messages.
+* *H2 au lieu de PostgreSQL*, faute de Docker pour Testcontainers dans l'environnement de développement. Le SQL utilisé reste standard.
+* *Un appel resté sans réponse 2 minutes* (crash pendant l'appel) est relancé avec la même clé d'idempotence : les partenaires doivent la respecter.
+* *Pas encore de ktlint ni de detekt dans le build* : à ajouter avant de passer du prototype au produit.

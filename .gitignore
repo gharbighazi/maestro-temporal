@@ -2,3 +2,7 @@ build/
 .asciidoctor/
 docs/**/*.svg
 !docs/images/**
+target/
+data/
+*.iml
+.idea/

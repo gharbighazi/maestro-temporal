@@ -72,8 +72,19 @@ C --> D
 @endsalt
 ....
 
-== Proposition technique pour le prototype
+== Réalisation dans le prototype
 
-* *Une seule source de vérité :* le journal des événements de l'instance (R10). La vue graphe en est une projection : l'état de chaque nœud est celui de son dernier événement.
-* *Rendu du graphe :* bibliothèque JavaScript (Mermaid, Cytoscape.js ou React Flow) alimentée par la définition YAML et les états d'exécution.
-* *Temps réel :* Server-Sent Events (SSE). C'est plus simple que WebSocket et suffisant, puisque le flux va du serveur vers le navigateur.
+L'écran est servi par l'application à l'adresse `http://localhost:8080/`. Il se met à jour en temps réel : un clic sur un nœud du graphe affiche son détail.
+
+.Exemple 2 en cours : les deux branches parallèles ont réussi, la livraison attend le rappel du transporteur
+image::visualisation-parallele.png[Instance en cours, avec branches parallèles, width=100%]
+
+.Exemple 1 en échec : uber a refusé la réservation, l'étude financière de student a été annulée (compensée)
+image::visualisation-compensation.png[Instance échouée et compensée, width=100%]
+
+== Choix techniques
+
+* *Une seule source de vérité :* le journal et l'état des nœuds, stockés dans l'instance (R10). L'écran n'en est qu'une projection.
+* *Rendu du graphe :* Mermaid, embarqué dans l'application (WebJar) : aucun accès Internet nécessaire.
+* *Temps réel :* Server-Sent Events (`GET /api/events`). À chaque changement d'une instance, le serveur envoie son identifiant et l'écran recharge ce qu'il affiche. C'est plus simple que WebSocket, et suffisant puisque le flux va du serveur vers le navigateur.
+* *Simulateurs :* un panneau permet de choisir le comportement de chaque opération de partenaire (répond, acquitte puis rappelle, acquitte et attend, refuse, en panne) et d'envoyer à la main les rappels asynchrones : validation, refus, rappel en double ou tardif.
