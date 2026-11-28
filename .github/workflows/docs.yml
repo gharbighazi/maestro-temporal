@@ -1,0 +1,57 @@
+name: Documentation
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "docs/**"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - "Makefile"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - "Makefile"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  html:
+    name: Générer la doc HTML
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Java (requis par PlantUML)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Ruby + gems AsciiDoctor
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Générer le HTML
+        # --failure-level WARN : un diagramme PlantUML invalide ou un include
+        # cassé fait échouer le build au lieu de passer inaperçu.
+        run: make html
+
+      - name: Publier l'artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentation-html
+          path: build/docs
+          retention-days: 30

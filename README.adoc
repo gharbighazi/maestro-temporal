@@ -11,10 +11,12 @@ La documentation d'expression du besoin se trouve dans link:docs/index.adoc[`doc
 
 [source,bash]
 ----
-make html          # nécessite asciidoctor + asciidoctor-diagram (et Java)
-make html-docker   # ou via l'image Docker officielle asciidoctor
+bundle install     # une fois : versions figées dans Gemfile.lock (nécessite Ruby et Java)
+make html          # ou : make html-docker (image Docker officielle asciidoctor)
 open build/docs/index.html
 ----
+
+La CI GitHub (`.github/workflows/docs.yml`) génère la doc à chaque push ou pull request qui touche `docs/`. Le HTML est téléchargeable dans l'onglet *Actions*, artefact `documentation-html`. Le build échoue si un diagramme PlantUML est invalide ou si un include est cassé.
 
 Pour la prévisualisation dans l'IDE, utilisez le plugin AsciiDoc (IntelliJ ou VS Code) avec Kroki ou PlantUML activé.
 
