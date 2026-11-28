@@ -12,19 +12,23 @@ Ce glossaire est le langage commun du projet (_ubiquitous language_). Un terme q
 | Ordre, order (sauf dans le code)
 
 | Workflow
-| Enchaînement ordonné d'actions qui fait passer une commande d'un état à un autre. Exemple : workflow « traitement standard ».
+| Graphe orienté sans cycle de nœuds, qui fait évoluer une commande. Exemple : `commande-standard` (student puis uber).
 | Processus, flux
+
+| Nœud canonique
+| Brique réutilisable du catalogue qui décrit une opération d'un partenaire : mode d'appel, contrat d'entrée et de sortie, délai maximal, politique d'expiration, compensation. Exemple : `student.etude-financiere`.
+| 
+
+| Nœud (du graphe)
+| Utilisation d'un nœud canonique dans un workflow, avec ses prédécesseurs, sa condition et le mapping de ses entrées et sorties.
+| Étape, action, tâche, step
 
 | Instance de workflow
 | Exécution d'un workflow pour une commande donnée. Elle a son propre état (en cours, en attente, terminée, en échec).
 | 
 
-| Action (ou étape)
-| Unité de travail d'un workflow. Elle appelle en général un partenaire.
-| Tâche, step
-
 | Partenaire
-| Système externe appelé par une action (paiement, stock, transporteur…).
+| Système externe appelé par un nœud. Exemples : `student` (étude financière), `uber` (réservation de matériel).
 | Fournisseur, tiers
 
 | Appel synchrone
@@ -36,8 +40,16 @@ Ce glossaire est le langage commun du projet (_ubiquitous language_). Un terme q
 | 
 
 | Compensation
-| Action qui annule l'effet métier d'une action déjà réussie (par exemple, rembourser un paiement), utilisée quand le workflow ne peut pas aller au bout.
+| Opération qui annule l'effet métier d'un nœud déjà réussi, utilisée quand le workflow ne peut pas aller au bout. Exemple : annuler l'étude financière chez student quand la réservation uber échoue.
 | Rollback
+
+| Succès tacite
+| Issue d'un nœud asynchrone dont le délai expire sans réponse, quand la règle métier considère l'absence de réponse comme un accord. Exemple : student après 3 jours.
+| Validation implicite
+
+| Jointure
+| Point du graphe où plusieurs branches parallèles se rejoignent. Le nœud qui suit ne démarre que lorsque toutes les branches ont réussi.
+| Join, synchronisation
 
 | Identifiant de corrélation
 | Identifiant transmis au partenaire et renvoyé dans sa réponse asynchrone. Il permet de retrouver la commande et l'action concernées.

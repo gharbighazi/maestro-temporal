@@ -1,65 +1,230 @@
 [[workflows]]
-= Workflows et actions
+= Workflows : un graphe de nœuds
 
-== Workflow « traitement standard »
+== Concepts
 
-CAUTION: *Hypothèse.* Exemple illustratif.
+Workflow::
+Un *graphe orienté sans cycle* (DAG) de nœuds. Un arc `A -> B` signifie « B ne peut démarrer qu'une fois A terminé ». Deux nœuds sans dépendance entre eux s'exécutent *en parallèle*.
 
-[plantuml, workflow-standard, svg]
+Nœud canonique::
+Une brique réutilisable du *catalogue*, qui décrit une opération d'un partenaire une fois pour toutes :
++
+* le partenaire et l'opération appelés ;
+* le mode d'appel (synchrone ou asynchrone) ;
+* le contrat d'entrée et de sortie ;
+* le délai maximal et ce qui se passe à son expiration ;
+* l'opération de compensation éventuelle.
++
+Exemples : `student.etude-financiere`, `uber.reservation-materiel`.
+
+Nœud du graphe::
+L'utilisation d'un nœud canonique dans un workflow donné. On y précise :
++
+* ses prédécesseurs ;
+* sa *condition* d'exécution, facultative ;
+* le *mapping des entrées*, c'est-à-dire quelle donnée de la commande ou d'un nœud précédent alimente quel paramètre ;
+* le *mapping des sorties*, c'est-à-dire comment le résultat met à jour la commande.
++
+Un même nœud canonique peut apparaître dans plusieurs workflows.
+
+Instance de workflow::
+L'exécution d'un workflow pour une commande. Chaque nœud y a son propre *état d'exécution* (voir <<etats-noeud>>).
+
+== Exemple 1 : student puis uber
+
+[plantuml, workflow-student-uber, svg]
 ....
 @startuml
 skinparam defaultFontName Arial
 skinparam shadowing false
-title Workflow : traitement standard d'une commande
+title Workflow « commande-standard » (v1)
 
-|Maestro|
 start
-:Valider la commande;
-|Paiement|
-:Autoriser le paiement\n<<synchrone>>;
-|Maestro|
-if (Paiement accepté ?) then (oui)
-  |Stock|
-  :Réserver le stock\n<<asynchrone>>;
-  |Maestro|
-  :Attendre la réponse du stock\n(délai max : 5 min);
-  if (Stock réservé ?) then (oui)
-    |Transport|
-    :Demander l'expédition\n<<asynchrone>>;
-    |Maestro|
-    :Attendre les notifications\nde suivi;
-    :Commande livrée;
+:**etude-financiere**
+nœud canonique : student.etude-financiere
+<<asynchrone>> délai max 3 jours
+entrées : prix, date, adresse de livraison;
+if (Réponse ?) then (commande_valide_juridique\nou 3 jours sans réponse)
+  :MAJ commande : validée juridiquement;
+  :**reservation-materiel**
+  nœud canonique : uber.reservation-materiel
+  <<synchrone>>
+  entrées : quantité, adresse de livraison;
+  if (Réponse ?) then (materiel_reserve)
+    :MAJ commande : matériel réservé;
     stop
-  else (non ou délai dépassé)
-    |Paiement|
-    :Rembourser\n<<compensation>>;
-    |Maestro|
-    :Commande annulée;
+  else (échec)
+    :**compensation de etude-financiere**
+    student.annuler-etude;
+    :MAJ commande : annulée;
     stop
   endif
-else (non)
-  :Commande annulée;
+else (refus ?)
+  :MAJ commande : refusée juridiquement;
   stop
 endif
 @enduml
 ....
 
-== Catalogue des actions
+=== Définition déclarative proposée
 
-Chaque action fait l'objet d'une fiche détaillée (voir `modeles/fiche-action.adoc`).
+Pour le prototype, un workflow serait décrit en YAML : il est lisible, versionnable, et la visualisation peut l'afficher directement.
 
-[cols="2,1,1,1,2", options="header"]
+CAUTION: *Proposition.* La syntaxe est indicative ; elle sera affinée pendant le prototype.
+
+[source,yaml]
+----
+# Catalogue des nœuds canoniques (défini une fois)
+noeuds-canoniques:
+  student.etude-financiere:
+    partenaire: student
+    mode: asynchrone
+    entrees: [prix, dateCommande, adresseLivraison]
+    sorties: [statut]
+    delai-max: P3D                  # 3 jours (ISO-8601)
+    a-expiration: SUCCES_TACITE     # ou ECHEC
+    compensation: student.annuler-etude
+
+  uber.reservation-materiel:
+    partenaire: uber
+    mode: synchrone
+    entrees: [quantite, adresseLivraison]
+    sorties: [statut]
+    delai-max: PT30S
+    a-expiration: ECHEC
+    compensation: null              # à confirmer (voir questions ouvertes)
+
+# Workflow (graphe)
+workflow:
+  code: commande-standard
+  version: 1
+  noeuds:
+    etude-financiere:
+      canonique: student.etude-financiere
+      entrees:
+        prix:             $.commande.prix
+        dateCommande:     $.commande.date
+        adresseLivraison: $.commande.adresseLivraison
+      sorties:
+        - si: statut == 'commande_valide_juridique' or tacite
+          maj-commande: { statut: VALIDEE_JURIDIQUEMENT }
+
+    reservation-materiel:
+      canonique: uber.reservation-materiel
+      apres: [etude-financiere]
+      condition: $.commande.statut == 'VALIDEE_JURIDIQUEMENT'
+      entrees:
+        quantite:         $.commande.quantiteMateriel
+        adresseLivraison: $.commande.adresseLivraison
+      sorties:
+        - si: statut == 'materiel_reserve'
+          maj-commande: { statut: MATERIEL_RESERVE }
+----
+
+[[exemple-etendu]]
+== Exemple 2 (imaginé) : séquentiel et parallèle
+
+Cet exemple montre ce que le moteur doit savoir faire au-delà de l'exemple 1 : parallélisme, jointure, et compensation de plusieurs branches. Les partenaires `assureur` et `transporteur` sont *inventés* pour l'illustration.
+
+[plantuml, workflow-parallele, svg]
+....
+@startuml
+skinparam defaultFontName Arial
+skinparam shadowing false
+title Workflow « commande-livree » (imaginé)
+
+start
+:**etude-financiere**
+student <<asynchrone>> 3 j;
+fork
+  :**reservation-materiel**
+  uber <<synchrone>>;
+fork again
+  :**assurance**
+  assureur <<synchrone>>;
+end fork
+note right
+  Jointure : les deux branches
+  doivent réussir.
+end note
+:**livraison**
+transporteur <<asynchrone>> 5 j
+entrées : sorties de uber (id réservation)
++ adresse de livraison;
+stop
+@enduml
+....
+
+Scénario d'échec à couvrir : la livraison échoue. Le moteur compense alors, dans l'ordre inverse de leur réussite, l'assurance, la réservation uber et l'étude student. Les deux premiers sont compensables en parallèle, puisqu'ils étaient indépendants.
+
+[[regles-execution]]
+== Règles d'exécution du moteur
+
+[cols="1,5", options="header"]
 |===
-| Action | Partenaire | Mode | Compensation | Fiche
+| Id | Règle
 
-| Valider la commande | Interne   | Synchrone  | Aucune                   | À créer
-| Autoriser le paiement | Paiement  | Synchrone  | Annuler l'autorisation   | À créer
-| Réserver le stock   | Stock     | Asynchrone | Libérer la réservation   | À créer
-| Demander l'expédition | Transport | Asynchrone | Annuler l'expédition (si encore possible) | À créer
+| R1 | Un nœud devient *prêt* quand tous ses prédécesseurs sont terminés avec succès (jointure « tous »).
+| R2 | Si la condition d'un nœud prêt est fausse, le nœud est *ignoré*. *Hypothèse* : ses successeurs sont ignorés aussi et le workflow se termine sans échec.
+| R3 | Tous les nœuds prêts sont lancés en même temps : c'est ce qui produit le parallélisme.
+| R4 | Un nœud *synchrone* est terminé dès la réponse du partenaire. Un nœud *asynchrone* passe *en attente de réponse* jusqu'au rappel ou jusqu'à l'expiration de son délai.
+| R5 | À l'expiration du délai, la politique `a-expiration` du nœud canonique s'applique : `ECHEC` ou `SUCCES_TACITE` (cas de student).
+| R6 | Un rappel reçu après l'expiration, ou en double, est *journalisé et ignoré*. *Hypothèse à valider.*
+| R7 | Quand un nœud échoue, aucun nouveau nœud n'est lancé. Les nœuds déjà réussis, y compris par succès tacite, qui ont une compensation, sont compensés dans l'ordre inverse de leur réussite.
+| R8 | Si une compensation échoue, l'instance passe *en anomalie*, et la commande aussi.
+| R9 | Les entrées d'un nœud viennent de la commande ou des sorties des nœuds précédents. Ses sorties peuvent mettre à jour la commande.
+| R10 | Toute transition d'état d'un nœud est historisée, pour la visualisation et l'audit.
 |===
 
-== Règles d'orchestration à préciser
+[[etats-noeud]]
+== États d'exécution d'un nœud
 
-* Des actions peuvent-elles s'exécuter en parallèle (par exemple paiement et réservation) ?
-* Le workflow est-il le même pour tous les types de commande ? Sinon, quels critères déterminent le workflow appliqué ?
-* Le workflow d'une commande en cours peut-il changer, par exemple lors d'une nouvelle version du workflow ?
+[plantuml, etats-noeud, svg]
+....
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+hide empty description
+
+state "Non démarré" as NonDemarre #EEEEEE
+state "En cours (appel)" as EnCours #CCE5FF
+state "En attente de réponse" as Attente #FFF3CD
+state "Succès" as Succes #D4EDDA
+state "Succès tacite" as Tacite #D4EDDA
+state "Ignoré" as Ignore #EEEEEE
+state "Échec" as Echec #F8D7DA
+state "Compensation en cours" as EnComp #FFE5CC
+state "Compensé" as Compense #E2D9F3
+state "Compensation en échec" as CompEchec #F5C2C7
+
+[*] --> NonDemarre
+NonDemarre --> EnCours : prédécesseurs OK\net condition vraie
+NonDemarre --> Ignore : condition fausse
+EnCours --> Succes : réponse OK (synchrone)
+EnCours --> Attente : acquittement (asynchrone)
+EnCours --> Echec : erreur
+Attente --> Succes : rappel OK
+Attente --> Echec : rappel en échec\nou expiration (ECHEC)
+Attente --> Tacite : expiration (SUCCES_TACITE)
+Succes --> EnComp : un nœud ultérieur échoue
+Tacite --> EnComp : un nœud ultérieur échoue
+EnComp --> Compense
+EnComp --> CompEchec
+@enduml
+....
+
+Les couleurs de ce diagramme sont celles proposées pour la visualisation (voir <<visualisation>>).
+
+== États d'une instance de workflow
+
+[cols="1,3", options="header"]
+|===
+| État | Signification
+
+| En cours        | Au moins un nœud est en cours ou en attente de réponse.
+| Terminée        | Tous les nœuds sont dans un état final, sans échec.
+| En compensation | Un nœud a échoué et les compensations sont en cours.
+| Échouée         | Un nœud a échoué et toutes les compensations ont réussi.
+| En anomalie     | Au moins une compensation a échoué.
+|===

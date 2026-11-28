@@ -14,24 +14,24 @@
 | Must
 
 | ENF-03 | Relances
-| Les erreurs techniques sont relancées avec un backoff exponentiel, de manière configurable pour chaque action. Les erreurs fonctionnelles ne sont pas relancées.
+| Les erreurs techniques sont relancées avec un backoff exponentiel, de manière configurable pour chaque nœud canonique. Les erreurs fonctionnelles ne sont pas relancées.
 | Must
 
 | ENF-04 | Délais
-| Chaque attente asynchrone a une échéance. À échéance, le workflow suit un chemin défini : rattrapage, compensation ou anomalie.
+| Chaque attente asynchrone a une échéance (3 jours pour student) qui survit aux redémarrages. À échéance, la politique du nœud s'applique : `ECHEC` ou `SUCCES_TACITE`.
 | Must
 
 | ENF-05 | Compensation
-| Si un workflow échoue, les actions déjà réussies sont compensées dans l'ordre inverse (modèle saga).
-| À compléter
+| Si un nœud échoue, les nœuds déjà réussis qui ont une compensation sont compensés dans l'ordre inverse de leur réussite (modèle saga, voir <<regles-execution>>).
+| Must
 
 | ENF-06 | Traçabilité
 | Chaque changement d'état et chaque appel partenaire est historisé avec son identifiant de corrélation.
 | Must
 
 | ENF-07 | Supervision
-| Un opérateur peut voir les commandes bloquées ou en anomalie, puis relancer, reprendre ou abandonner un workflow.
-| Should
+| L'avancement de chaque workflow est visible en temps réel (voir <<visualisation>>). Les actions opérateur (relancer, reprendre, abandonner) viendront après le prototype.
+| Must
 
 | ENF-08 | Volumétrie
 | À compléter : nombre de commandes par jour, pic, nombre de workflows en attente simultanément.
@@ -42,6 +42,6 @@
 | Must
 
 | ENF-10 | Évolutivité
-| Ajouter un partenaire ou une action ne doit pas obliger à modifier les workflows existants. Les workflows sont versionnés.
+| Ajouter un partenaire ou un nœud canonique ne doit pas obliger à modifier les workflows existants. Les workflows sont versionnés.
 | Should
 |===

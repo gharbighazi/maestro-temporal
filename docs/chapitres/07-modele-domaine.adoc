@@ -1,7 +1,9 @@
 [[modele-domaine]]
 = Modèle du domaine
 
-CAUTION: *Hypothèse.* Ce modèle est conceptuel. Il ne préjuge ni du stockage ni du découpage technique.
+Le modèle sépare la *définition*, statique et versionnée, de l'*exécution*, propre à chaque commande.
+
+CAUTION: Modèle conceptuel. Il ne préjuge ni du stockage ni du découpage technique.
 
 [plantuml, modele-domaine, svg]
 ....
@@ -11,77 +13,80 @@ skinparam defaultFontName Arial
 skinparam shadowing false
 hide empty members
 
-class Commande {
-  id
-  statut : StatutCommande
-  montant
-  dateCreation
+package "Définition (catalogue et graphes)" #F5F9FF {
+  class Partenaire {
+    code
+    urlBase
+  }
+  class NoeudCanonique {
+    code
+    mode : ModeAppel
+    contratEntree
+    contratSortie
+    delaiMax : Duree
+    aExpiration : ECHEC | SUCCES_TACITE
+  }
+  class DefinitionWorkflow {
+    code
+    version
+  }
+  class NoeudGraphe {
+    code
+    condition
+    mappingEntrees
+    mappingSorties
+  }
+  enum ModeAppel {
+    SYNCHRONE
+    ASYNCHRONE
+  }
 }
 
-enum StatutCommande {
-  CREEE
-  VALIDEE
-  PAYEE
-  RESERVEE
-  EXPEDIEE
-  LIVREE
-  ANNULEE
-  EN_ANOMALIE
+package "Exécution" #FFFBF0 {
+  class Commande {
+    id
+    statut
+    prix
+    date
+    adresseLivraison
+    quantiteMateriel
+  }
+  class InstanceWorkflow {
+    id
+    statut
+    demarreeLe
+  }
+  class ExecutionNoeud {
+    statut : EtatNoeud
+    tentatives
+    correlationId
+    echeance
+    entreesEnvoyees
+    sortiesRecues
+  }
+  class EvenementJournal {
+    horodatage
+    type
+    detail
+  }
 }
 
-class DefinitionWorkflow {
-  code
-  version
-}
-
-class DefinitionAction {
-  code
-  mode : ModeAppel
-  delaiMax
-  politiqueRelance
-}
-
-enum ModeAppel {
-  SYNCHRONE
-  WEBHOOK
-  MESSAGE
-  POLLING
-}
-
-class InstanceWorkflow {
-  id
-  statut
-  demarreeLe
-}
-
-class ExecutionAction {
-  tentative
-  statut
-  cleIdempotence
-  correlationId
-  echeance
-}
-
-class Partenaire {
-  code
-  nom
-}
-
-class Evenement {
-  type
-  horodatage
-  donnees
-}
+Partenaire "1" -- "1..*" NoeudCanonique
+NoeudCanonique --> ModeAppel
+NoeudCanonique "0..1" --> "0..1" NoeudCanonique : compensation
+DefinitionWorkflow "1" *-- "1..*" NoeudGraphe
+NoeudGraphe "0..*" --> "1" NoeudCanonique : utilise
+NoeudGraphe "0..*" --> "0..*" NoeudGraphe : après (arcs)
 
 Commande "1" -- "0..*" InstanceWorkflow
-Commande "1" *-- "0..*" Evenement : historique
-Commande --> StatutCommande
-InstanceWorkflow "0..*" --> "1" DefinitionWorkflow
-DefinitionWorkflow "1" *-- "1..*" DefinitionAction : étapes ordonnées
-DefinitionAction "0..*" --> "0..1" Partenaire
-DefinitionAction --> ModeAppel
-DefinitionAction "0..1" --> "0..1" DefinitionAction : compensation
-InstanceWorkflow "1" *-- "0..*" ExecutionAction
-ExecutionAction "0..*" --> "1" DefinitionAction
+InstanceWorkflow "0..*" --> "1" DefinitionWorkflow : version figée
+InstanceWorkflow "1" *-- "1..*" ExecutionNoeud
+ExecutionNoeud "0..*" --> "1" NoeudGraphe
+InstanceWorkflow "1" *-- "0..*" EvenementJournal
 @enduml
 ....
+
+[NOTE]
+====
+*Une instance est liée à une version figée de la définition.* Si l'on modifie un workflow pendant qu'une commande attend 3 jours la réponse de student, cette commande continue avec l'ancienne version.
+====

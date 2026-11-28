@@ -1,13 +1,98 @@
 [[questions-ouvertes]]
 = Questions ouvertes
 
-[cols="1,4,1,1,2", options="header"]
-|===
-| Id | Question | Posée par | Pour qui | Réponse / décision
+Chaque question est accompagnée de l'*hypothèse retenue pour le prototype*, qui permet d'avancer sans attendre la réponse. L'hypothèse sera corrigée si la réponse diffère.
 
-| Q-01 | Quels sont les partenaires réels, et existe-t-il déjà leurs spécifications d'API ? | | Métier |
-| Q-02 | Quelle volumétrie viser au démarrage, puis à 2 ans ? | | Métier |
-| Q-03 | Utiliser un moteur de workflow du marché (Temporal, Camunda/Zeebe, AWS Step Functions…) ou développer l'orchestrateur ? | | Architecture | Voir un ADR à venir
-| Q-04 | Les workflows sont-ils définis par des développeurs (en code) ou par le métier (BPMN, DSL) ? | | Métier / Architecture |
-| Q-05 | Quel niveau de cohérence est attendu entre l'état de la commande et le système d'origine ? | | Architecture |
+== Métier : exemple student → uber
+
+[cols="1,4,4,2", options="header"]
+|===
+| Id | Question | Hypothèse retenue pour le prototype | Réponse
+
+| Q-01
+| student fait une *étude financière* mais renvoie un statut *juridique* (`commande_valide_juridique`). S'agit-il de la même validation ?
+| Une seule validation, appelée « validation juridique » dans les états de la commande.
+|
+
+| Q-02
+| Quels statuts student peut-il renvoyer ? Seulement la validation, ou aussi un *refus* ?
+| Deux statuts : `commande_valide_juridique` et `commande_refusee_juridique`. Un refus arrête le workflow (commande « Refusée juridiquement »), sans compensation à faire.
+|
+
+| Q-03
+| Le délai de 3 jours se compte-t-il en jours calendaires ou ouvrés ? À partir de l'envoi de la demande ou de l'acquittement de student ?
+| 3 jours calendaires (72 h) à partir de l'acquittement.
+|
+
+| Q-04
+| Un rappel de student qui arrive *après* les 3 jours (la commande est déjà validée tacitement), en particulier un refus, doit-il être pris en compte ?
+| Il est journalisé et ignoré. Il est visible dans la visualisation pour qu'un opérateur puisse réagir.
+|
+
+| Q-05
+| L'échec de uber est-il toujours définitif ? Faut-il relancer avant de compenser (erreur technique ou matériel indisponible) ?
+| Erreur technique (délai dépassé, 5xx) : 3 tentatives avec attente croissante, puis échec. Erreur fonctionnelle : échec immédiat.
+|
+
+| Q-06
+| Le service d'annulation de student : est-il synchrone ? Quelles données attend-il ? Que fait-il si l'étude est encore en cours ?
+| Synchrone, prend l'identifiant de l'étude, fonctionne que l'étude soit en cours ou terminée.
+|
+
+| Q-07
+| Une étude validée *tacitement* (student n'a jamais répondu) doit-elle aussi être annulée si uber échoue ?
+| Oui : la demande a bien été envoyée à student.
+|
+
+| Q-08
+| Qui possède la commande ? Maestro la stocke-t-il, ou met-il à jour un système de commande externe ?
+| Maestro tient sa propre copie de la commande. La synchronisation avec un système externe est hors prototype.
+|
+
+| Q-09
+| uber propose-t-il une annulation de réservation ? Elle est nécessaire dès qu'un nœud après uber peut échouer.
+| Oui pour l'exemple 2 (simulateur).
+|
+|===
+
+== Moteur et prototype
+
+[cols="1,4,4,2", options="header"]
+|===
+| Id | Question | Hypothèse retenue pour le prototype | Réponse
+
+| Q-10
+| Moteur de workflow existant (Temporal, Camunda/Zeebe…) ou moteur développé ?
+| Moteur développé, simple, pour maîtriser le modèle de nœuds canoniques et la visualisation. Un moteur existant pourra être réévalué après le prototype (voir ADR à rédiger).
+|
+
+| Q-11
+| Langage et framework ? Base de données ?
+| À choisir selon les compétences de l'équipe, par exemple Kotlin + Spring Boot + PostgreSQL.
+|
+
+| Q-12
+| Qui écrit les workflows : des développeurs (YAML ou code) ou le métier (éditeur graphique) ?
+| Des développeurs, en YAML.
+|
+
+| Q-13
+| Quand un nœud échoue alors qu'une branche parallèle est *en attente* d'un rappel, faut-il attendre la fin de cette branche avant de compenser, ou l'abandonner tout de suite ?
+| Ne pas attendre : la branche en attente est compensée immédiatement, si sa compensation le permet.
+|
+
+| Q-14
+| Faut-il d'autres types de jointure que « tous » (« au moins un », « le premier qui répond ») ?
+| Non, seulement « tous ».
+|
+
+| Q-15
+| Les graphes peuvent-ils contenir des boucles, par exemple « refaire l'étude si… » ?
+| Non : graphes sans cycle (DAG) uniquement.
+|
+
+| Q-16
+| Volumétrie : combien de commandes par jour ? Combien en attente simultanément (avec des attentes de 3 jours, le stock d'instances en attente peut être important) ?
+| Sans objet pour le prototype.
+|
 |===

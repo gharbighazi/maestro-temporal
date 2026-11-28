@@ -35,7 +35,7 @@ stop
 | <<contexte>>
 
 | Event Storming
-| « Que se passe-t-il dans la vie d'une commande ? » Chaque réponse est un événement au passé (_Commande validée_, _Paiement refusé_…).
+| « Que se passe-t-il dans la vie d'une commande ? » Chaque réponse est un événement au passé (_Étude demandée_, _Commande validée juridiquement_, _Réservation échouée_…).
 | Liste d'événements, qui alimente <<cycle-de-vie>>
 
 | Glossaire
@@ -47,8 +47,8 @@ stop
 | Diagramme d'états, <<cycle-de-vie>>
 
 | Workflows
-| Quel enchaînement d'actions pour chaque type de commande ? Dans quel ordre, en parallèle ou non, à quelles conditions ?
-| Diagrammes d'activité et fiches action, <<workflows>>
+| Quels nœuds pour chaque type de commande ? Dans quel ordre, en parallèle ou non, à quelles conditions ?
+| Graphe, définition YAML et fiches de nœuds canoniques, <<workflows>>
 
 | Partenaires
 | Pour chaque appel : synchrone ou asynchrone ? Quel délai de réponse ? Quelles erreurs ? L'appel est-il rejouable ?

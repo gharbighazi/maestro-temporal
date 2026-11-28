@@ -1,0 +1,112 @@
+[[prototype]]
+= Périmètre du prototype
+
+== Objectif
+
+Démontrer, de bout en bout et avec des partenaires *simulés*, qu'un moteur générique peut exécuter un graphe de nœuds synchrones et asynchrones, faire évoluer la commande, compenser en cas d'échec, et montrer l'avancement en temps réel.
+
+== Dans le périmètre / hors périmètre
+
+[cols="1,1", options="header"]
+|===
+| Dans le prototype | Hors prototype
+
+a|
+* Définition des workflows et du catalogue de nœuds canoniques en YAML
+* Moteur : séquence, parallélisme, jointure « tous », condition (R1 à R10)
+* Appels synchrones (HTTP) et asynchrones (HTTP, avec rappel)
+* Délais d'attente avec politique `ECHEC` / `SUCCES_TACITE`
+* Compensation dans l'ordre inverse
+* Persistance de l'état (une instance survit à un redémarrage)
+* *Simulateurs* student, uber (et assureur, transporteur) au comportement pilotable : succès, échec, lenteur, absence de réponse, rappel en double ou tardif
+* Délais *raccourcis* par configuration (3 jours remplacés par 30 secondes pour la démonstration)
+* Écran de visualisation en lecture seule (VIS-01 à VIS-06)
+a|
+* Vrais partenaires et leur authentification
+* Éditeur graphique de workflows
+* Actions opérateur depuis l'interface (VIS-07)
+* Migration d'instances entre versions de workflow
+* Haute disponibilité, montée en charge
+* Sécurité et gestion des droits
+|===
+
+== Scénarios d'acceptation
+
+Ces scénarios servent de tests de bout en bout pour le prototype.
+
+[source,gherkin]
+----
+Fonctionnalité: Workflow commande-standard (student → uber)
+
+  Contexte:
+    Étant donné une commande "cmd-1" de prix 1200 €, datée du 28/11/2026,
+      livrée au "12 rue des Lilas", pour 4 unités de matériel
+    Et le délai maximal de student fixé à 3 jours
+
+  Scénario: Cas nominal
+    Quand le workflow démarre
+    Alors student reçoit le prix, la date et l'adresse de livraison
+    Et la commande passe à "EN_ETUDE"
+    Quand student rappelle avec le statut "commande_valide_juridique"
+    Alors la commande passe à "VALIDEE_JURIDIQUEMENT"
+    Et uber reçoit la quantité 4 et l'adresse de livraison
+    Quand uber répond "materiel_reserve"
+    Alors la commande passe à "MATERIEL_RESERVE"
+    Et l'instance est "Terminée"
+
+  Scénario: Validation tacite au bout de 3 jours
+    Quand le workflow démarre
+    Et student ne répond pas pendant 3 jours
+    Alors le nœud etude-financiere est en "Succès tacite"
+    Et la commande passe à "VALIDEE_JURIDIQUEMENT"
+    Et uber est appelé
+
+  Scénario: Échec de la réservation, donc compensation de student
+    Étant donné que student a validé la commande
+    Quand uber répond en échec
+    Alors le service d'annulation d'étude de student est appelé
+    Et le nœud etude-financiere est "Compensé"
+    Et la commande passe à "ANNULEE"
+    Et l'instance est "Échouée"
+
+  Scénario: Compensation impossible
+    Étant donné que student a validé la commande
+    Et que le service d'annulation de student est en panne
+    Quand uber répond en échec
+    Alors l'instance passe "En anomalie"
+    Et la commande passe à "EN_ANOMALIE"
+
+  Scénario: Rappel en double
+    Étant donné que student a déjà rappelé avec "commande_valide_juridique"
+    Quand student renvoie le même rappel
+    Alors il est acquitté, journalisé, et n'a aucun effet
+
+  Scénario: Rappel tardif
+    Étant donné que le nœud etude-financiere est en "Succès tacite"
+    Quand student rappelle
+    Alors le rappel est journalisé et ignoré
+
+Fonctionnalité: Parallélisme (workflow commande-livree)
+
+  Scénario: Les deux branches parallèles démarrent ensemble
+    Quand etude-financiere réussit
+    Alors reservation-materiel et assurance sont lancés sans attendre l'un l'autre
+    Et livraison ne démarre qu'une fois les deux terminés avec succès
+
+  Scénario: Échec de la livraison, donc compensation de tout ce qui a réussi
+    Quand livraison échoue
+    Alors assurance et reservation-materiel sont compensés
+    Puis etude-financiere est compensé
+
+Fonctionnalité: Visualisation
+
+  Scénario: Suivi en temps réel
+    Étant donné l'écran de l'instance "cmd-1" ouvert
+    Quand student rappelle
+    Alors le nœud etude-financiere passe au vert sans rechargement de la page
+    Et le journal affiche le rappel reçu
+----
+
+== Choix techniques à faire avant de démarrer
+
+Voir les questions Q-10 à Q-12 au chapitre <<questions-ouvertes>>.

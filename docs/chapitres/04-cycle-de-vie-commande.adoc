@@ -1,9 +1,17 @@
 [[cycle-de-vie]]
 = Cycle de vie de la commande
 
-Ce diagramme est le cœur du besoin : *toute évolution de la commande doit correspondre à une transition de ce diagramme.* Une transition absente du diagramme est interdite.
+[IMPORTANT]
+====
+Il faut distinguer deux choses :
 
-CAUTION: *Hypothèse.* Première version, à valider en atelier Event Storming.
+* *l'état de la commande*, qui est l'objet métier : c'est ce que voient les utilisateurs et le système de commande ;
+* *l'état de l'exécution du workflow* (avancement de chaque nœud, attentes, compensations) : c'est ce que montre la visualisation (voir <<visualisation>>).
+
+Ce sont les *sorties des nœuds* qui mettent à jour la commande. Le moteur, lui, ne connaît que les états d'exécution.
+====
+
+== États de la commande pour le workflow « student → uber »
 
 [plantuml, etats-commande, svg]
 ....
@@ -14,59 +22,42 @@ skinparam shadowing false
 hide empty description
 
 state "Créée" as Creee
-state "Validée" as Validee
-state "Payée" as Payee
-state "Réservée" as Reservee
-state "Expédiée" as Expediee
-state "Livrée" as Livree
-state "Annulée" as Annulee
-state "En anomalie" as EnAnomalie #FFE0E0
-EnAnomalie : attente d'une\nintervention humaine
+state "En étude financière" as EnEtude
+state "Validée juridiquement" as ValideeJur
+ValideeJur : explicitement (rappel student)\nou tacitement (3 jours sans réponse)
+state "Matériel réservé" as Reservee
+state "Refusée juridiquement" as Refusee #FFE0E0
+state "Annulée" as Annulee #FFE0E0
+state "En anomalie" as Anomalie #FFC0C0
+Anomalie : compensation en échec,\nintervention humaine
 
-[*] --> Creee : CommandeCréée
-
-Creee --> Validee : CommandeValidée
-Creee --> Annulee : CommandeAnnulée
-
-Validee --> Payee : PaiementAccepté
-Validee --> Annulee : PaiementRefusé
-
-Payee --> Reservee : StockRéservé
-Payee --> Annulee : StockIndisponible\n/ compensation : rembourser
-
-Reservee --> Expediee : ColisPrisEnCharge
-Expediee --> Livree : ColisLivré
-
-Validee --> EnAnomalie : délai dépassé\nou erreur technique
-Payee --> EnAnomalie
-Reservee --> EnAnomalie
-Expediee --> EnAnomalie
-EnAnomalie --> Validee : reprise opérateur
-EnAnomalie --> Annulee : abandon\n/ compensations
-
-Livree --> [*]
+[*] --> Creee
+Creee --> EnEtude : workflow démarré\n(demande envoyée à student)
+EnEtude --> ValideeJur : student : commande_valide_juridique
+EnEtude --> ValideeJur : 3 jours sans réponse
+EnEtude --> Refusee : student : refus (?)
+ValideeJur --> Reservee : uber : materiel_reserve
+ValideeJur --> Annulee : uber : échec\n/ étude annulée chez student
+ValideeJur --> Anomalie : uber : échec\n/ annulation de l'étude en échec
+Reservee --> [*]
+Refusee --> [*]
 Annulee --> [*]
 @enduml
 ....
 
 == Table des transitions
 
-Cette table est la forme vérifiable du diagramme. Elle pourra servir à écrire les tests.
-
-[cols="1,1,2,2,2", options="header"]
+[cols="1,1,2,2", options="header"]
 |===
-| Depuis | Vers | Événement déclencheur | Garde (condition) | Effet / action déclenchée
+| Depuis | Vers | Déclencheur | Effet
 
-| Créée   | Validée  | CommandeValidée   | Contrôles de cohérence OK | Démarre le workflow de traitement
-| Validée | Payée    | PaiementAccepté   | Montant = montant de la commande | 
-| Validée | Annulée  | PaiementRefusé    | | Notifie le client
-| Payée   | Réservée | StockRéservé      | | 
-| Payée   | Annulée  | StockIndisponible | | Compensation : remboursement
-| À compléter | | | |
+| Créée | En étude financière | Démarrage du workflow | Appel de student
+| En étude financière | Validée juridiquement | Rappel student `commande_valide_juridique` | Le nœud uber devient éligible
+| En étude financière | Validée juridiquement | Expiration du délai de 3 jours | Validation tacite, tracée comme telle
+| En étude financière | Refusée juridiquement | Rappel student de refus | *Hypothèse* : le workflow s'arrête, uber n'est pas appelé
+| Validée juridiquement | Matériel réservé | Réponse uber `materiel_reserve` | Workflow terminé avec succès
+| Validée juridiquement | Annulée | Réponse uber en échec, puis compensation réussie | Étude annulée chez student
+| Validée juridiquement | En anomalie | Réponse uber en échec, puis compensation en échec | Intervention humaine nécessaire
 |===
 
-== Questions à trancher
-
-* Peut-on annuler une commande après l'expédition ? Si oui, quel est le processus de retour ?
-* Une commande peut-elle être partiellement livrée ? Si c'est le cas, il faut des états par ligne de commande.
-* Qui a le droit de faire sortir une commande de l'état « En anomalie » ?
+NOTE: Les noms d'états de commande sont des propositions et restent à valider avec le métier (voir <<questions-ouvertes>>).

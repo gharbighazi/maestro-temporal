@@ -1,88 +1,102 @@
 [[interactions]]
 = Interactions avec les partenaires
 
-Il existe trois grands styles d'interaction. Pour chaque partenaire, il faut identifier lequel s'applique, puis décrire les cas nominaux *et* les cas d'erreur.
+== Cas nominal : student valide, uber réserve
 
-== Appel synchrone
-
-[plantuml, seq-synchrone, svg]
+[plantuml, seq-nominal, svg]
 ....
 @startuml
 skinparam defaultFontName Arial
 skinparam shadowing false
 autonumber
+participant "Système\nde commande" as C
 participant "Maestro" as M
-participant "Partenaire Paiement" as P
-database "Journal\ndes événements" as J
+participant "student" as S
+participant "uber" as U
 
-M -> J : enregistrer « appel paiement émis »\n(clé d'idempotence = cmd-123/paiement/1)
-M -> P : POST /autorisations\nIdempotency-Key: cmd-123/paiement/1
-alt réponse dans le délai
-  P --> M : 200 Accepté (id autorisation)
-  M -> J : PaiementAccepté
-else erreur fonctionnelle (4xx)
-  P --> M : 402 Refusé
-  M -> J : PaiementRefusé (pas de relance)
-else expiration du délai ou erreur 5xx
-  M -> M : relance avec backoff\n(même clé d'idempotence)
-  note right of M : Au-delà de N tentatives :\ncommande « En anomalie »
-end
+C -> M : démarrer workflow commande-standard\n(commande cmd-123)
+M -> S : POST demande d'étude\n(prix, date, adresse,\ncorrelationId = cmd-123/etude-financiere)
+S --> M : 202 Accepté (id étude)
+M -> C : commande : EN_ETUDE
+M -> M : nœud « en attente de réponse »\néchéance = maintenant + 3 jours
+... jusqu'à 3 jours ...
+S -> M : rappel (correlationId,\nstatut = commande_valide_juridique)
+M --> S : 200
+M -> C : commande : VALIDEE_JURIDIQUEMENT
+M -> U : POST réservation\n(quantité, adresse)
+U --> M : 200 statut = materiel_reserve
+M -> C : commande : MATERIEL_RESERVE
+M -> M : instance « terminée »
 @enduml
 ....
 
-== Appel asynchrone par rappel (webhook)
+== Expiration : validation tacite au bout de 3 jours
 
-[plantuml, seq-webhook, svg]
+[plantuml, seq-tacite, svg]
 ....
 @startuml
 skinparam defaultFontName Arial
 skinparam shadowing false
 autonumber
 participant "Maestro" as M
-participant "Partenaire Transport" as T
+participant "student" as S
+participant "uber" as U
 
-M -> T : POST /expeditions\n(correlationId = cmd-123/exp/1,\n callbackUrl)
-T --> M : 202 Accepté (id expédition)
-M -> M : instance de workflow « en attente »\n+ minuteur (délai max)
-... minutes, heures, voire jours ...
-T -> M : POST /callbacks/transport\n(correlationId, statut = PRIS_EN_CHARGE)
-M -> M : vérifier la signature,\nretrouver l'instance,\nignorer si doublon
-M --> T : 200
-M -> M : ColisPrisEnCharge\nreprise du workflow
-alt aucun rappel avant le délai max
-  M -> T : GET /expeditions/{id}\n(polling de rattrapage)
-end
+M -> S : POST demande d'étude
+S --> M : 202 Accepté
+... 3 jours sans réponse ...
+M -> M : échéance atteinte\npolitique SUCCES_TACITE\nnœud « succès tacite »
+M -> U : POST réservation
+U --> M : 200 materiel_reserve
+... plus tard ...
+S -> M : rappel tardif
+M --> S : 200 (acquitté)
+M -> M : journalisé et ignoré (R6)
+note right of M
+  À valider : que faire si
+  le rappel tardif est un refus ?
+end note
 @enduml
 ....
 
-== Appel asynchrone par messages
+== Échec de la réservation : compensation de student
 
-[plantuml, seq-message, svg]
+[plantuml, seq-compensation, svg]
 ....
 @startuml
 skinparam defaultFontName Arial
 skinparam shadowing false
 autonumber
+participant "Système\nde commande" as C
 participant "Maestro" as M
-queue "Bus de messages" as B
-participant "Partenaire Stock" as S
+participant "student" as S
+participant "uber" as U
 
-M -> B : publier ReserverStock\n(correlationId = cmd-123/stock/1)
-B -> S : livrer
-S -> B : publier StockRéservé\n(correlationId)
-B -> M : livrer\n(au moins une fois, donc doublons possibles)
-M -> M : dédoublonner,\nreprendre le workflow
+note over M : etude-financiere = succès\n(explicite ou tacite)
+M -> U : POST réservation
+U --> M : échec (ex. : matériel indisponible)
+M -> M : nœud reservation-materiel « échec »\ninstance « en compensation »
+M -> S : annuler l'étude (id étude)
+alt annulation acceptée
+  S --> M : OK
+  M -> M : etude-financiere « compensé »\ninstance « échouée »
+  M -> C : commande : ANNULEE
+else annulation en échec (après relances)
+  S --> M : erreur
+  M -> M : etude-financiere « compensation en échec »\ninstance « en anomalie »
+  M -> C : commande : EN_ANOMALIE
+end
 @enduml
 ....
 
 == Grille de questions par partenaire
 
-Ces questions sont à reporter dans chaque fiche partenaire.
+Ces questions sont à poser à chaque partenaire, y compris student et uber (voir aussi <<questions-ouvertes>>).
 
-. Le mode d'appel est-il synchrone, par webhook, par message ou par polling ?
+. Le mode d'appel est-il synchrone, par rappel (webhook), par message ou par interrogation régulière (polling) ?
 . Quels sont les délais : délai de réponse, délai maximal d'un traitement asynchrone ?
 . Le partenaire accepte-t-il une clé d'idempotence ? Que se passe-t-il s'il reçoit deux fois le même appel ?
-. Quels codes d'erreur renvoie-t-il, et lesquels sont fonctionnels (pas de relance) ou techniques (relance possible) ?
+. Quels statuts et codes d'erreur renvoie-t-il, et lesquels sont fonctionnels (pas de relance) ou techniques (relance possible) ?
 . Peut-il envoyer des réponses en double, dans le désordre, ou après le délai prévu ?
 . Comment authentifier ses rappels (signature HMAC, mTLS…) ?
 . Existe-t-il une opération d'annulation, qui servira de compensation ?

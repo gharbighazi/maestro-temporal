@@ -1,0 +1,79 @@
+[[visualisation]]
+= Visualisation de l'avancement
+
+== Besoin
+
+Pouvoir suivre, pour une commande, *où en est son workflow* : quels nœuds sont terminés, lesquels sont en cours ou en attente d'un partenaire (et jusqu'à quand), lesquels ont échoué ou ont été compensés.
+
+== Exigences
+
+[cols="1,4,1,1", options="header"]
+|===
+| Id | Exigence | Priorité | Prototype
+
+| VIS-01 | Lister les instances de workflow avec leur commande, leur statut et leur date de démarrage, et filtrer par statut (en cours, en attente, en anomalie…). | Must | Oui
+| VIS-02 | Afficher le *graphe* d'une instance, chaque nœud coloré selon son état d'exécution (voir <<etats-noeud>>). | Must | Oui
+| VIS-03 | Mettre à jour la vue *sans recharger la page* quand un nœud change d'état. | Must | Oui
+| VIS-04 | Au clic sur un nœud, voir : entrées envoyées, réponse reçue, nombre de tentatives, et pour un nœud asynchrone l'*échéance* avec le temps restant (« validation tacite dans 2 j 4 h »). | Must | Oui
+| VIS-05 | Voir le *journal chronologique* de l'instance (appels, rappels, expirations, compensations, mises à jour de la commande). | Must | Oui
+| VIS-06 | Voir l'état courant de la commande à côté de l'état du workflow. | Should | Oui
+| VIS-07 | Agir depuis l'interface : relancer un nœud, forcer un succès, déclencher une compensation, sortir d'anomalie. | Could | Non
+| VIS-08 | Vue agrégée : nombre d'instances par nœud et par état (où les commandes s'accumulent-elles ?). | Could | Non
+|===
+
+== Maquette : une instance de l'exemple 2 en cours
+
+[plantuml, visu-graphe, svg]
+....
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam rectangle {
+  RoundCorner 15
+}
+left to right direction
+
+rectangle "etude-financiere\n(student)\n**Succès tacite**\nexpiré le 25/11 10:02" as A #D4EDDA
+rectangle "reservation-materiel\n(uber)\n**Succès**\n25/11 10:02" as B #D4EDDA
+rectangle "assurance\n(assureur)\n**En cours**\ntentative 2/3" as C #CCE5FF
+rectangle "livraison\n(transporteur)\n**Non démarré**" as D #EEEEEE
+
+A --> B
+A --> C
+B --> D
+C --> D
+@enduml
+....
+
+[plantuml, visu-ecran, svg]
+....
+@startsalt
+{+
+  {* Maestro | Instances | <b>cmd-123 / commande-livree v1 }
+  {
+    Commande : <b>cmd-123</b> | Statut commande : <b>VALIDEE_JURIDIQUEMENT</b> | Instance : <b>En cours</b>
+  }
+  ..
+  {/ <b>Graphe | Journal | Données }
+  {+
+    [ etude-financiere ✓ ] | → | [ reservation-materiel ✓ ] | → | [ livraison … ]
+    .                      | ↘ | [ assurance ⟳ ]           | ↗ | .
+  }
+  ..
+  { <b>Détail : assurance</b> }
+  {
+    Partenaire | assureur (synchrone)
+    Statut     | En cours, tentative 2/3
+    Entrées    | { quantite: 4, adresse: "12 rue ..." }
+    Dernière erreur | 503 Service Unavailable (10:04:12)
+  }
+}
+@endsalt
+....
+
+== Proposition technique pour le prototype
+
+* *Une seule source de vérité :* le journal des événements de l'instance (R10). La vue graphe en est une projection : l'état de chaque nœud est celui de son dernier événement.
+* *Rendu du graphe :* bibliothèque JavaScript (Mermaid, Cytoscape.js ou React Flow) alimentée par la définition YAML et les états d'exécution.
+* *Temps réel :* Server-Sent Events (SSE). C'est plus simple que WebSocket et suffisant, puisque le flux va du serveur vers le navigateur.

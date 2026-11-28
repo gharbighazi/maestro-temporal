@@ -12,11 +12,11 @@
 | Id | Objectif | Indicateur de succès
 
 | OBJ-01
-| Orchestrer les actions nécessaires au traitement d'une commande, en appelant des partenaires externes de manière synchrone ou asynchrone.
+| Exécuter des workflows décrits comme des graphes de nœuds canoniques (en séquence et en parallèle), chaque nœud appelant un partenaire de manière synchrone ou asynchrone et faisant évoluer la commande.
 | À compléter
 
 | OBJ-02
-| Rendre visible à tout moment l'état d'une commande et l'historique de ce qui lui est arrivé.
+| Visualiser en temps réel l'avancement de chaque workflow (état de chaque nœud, échéances, compensations) et l'historique de la commande (voir <<visualisation>>).
 | À compléter
 
 | OBJ-03
@@ -24,7 +24,7 @@
 | À compléter
 
 | OBJ-04
-| Pouvoir ajouter ou modifier un workflow ou un partenaire sans refondre le système.
+| Pouvoir ajouter un partenaire (nouveau nœud canonique) ou composer un nouveau workflow sans modifier le moteur.
 | À compléter
 |===
 
@@ -35,9 +35,9 @@
 | Dans le périmètre | Hors périmètre
 
 a|
-* Orchestration des workflows de commande
+* Moteur d'exécution de graphes de nœuds (séquence, parallélisme, condition)
 * Appels aux partenaires (synchrones et asynchrones)
-* Suivi d'état et historique de la commande
+* Suivi d'état, historique et visualisation de l'avancement
 * Gestion des erreurs, des relances et des compensations
 a|
 * À compléter (par exemple : la prise de commande elle-même, la facturation, le front-office…)

@@ -3,8 +3,6 @@
 
 == Diagramme de contexte
 
-CAUTION: *Hypothèse.* Les partenaires ci-dessous sont des exemples à remplacer par les vrais.
-
 [plantuml, contexte, svg]
 ....
 @startuml
@@ -13,33 +11,73 @@ skinparam defaultFontName Arial
 skinparam shadowing false
 left to right direction
 
-actor "Client / canal de vente" as client
-actor "Opérateur\n(back-office)" as ops
+actor "Système de commande\n(source des commandes)" as source
+actor "Opérateur\n(suivi)" as ops
 
 rectangle "Maestro\n(orchestrateur)" as maestro #LightBlue
 
-rectangle "Partenaire Paiement" as pay
-rectangle "Partenaire Stock" as stock
-rectangle "Partenaire Transport" as transport
+rectangle "Partenaire student\n(étude financière)" as student
+rectangle "Partenaire uber\n(réservation matériel)" as uber
 
-client --> maestro : crée / annule\nune commande
-ops --> maestro : supervise,\nrelance, reprend
-maestro --> pay : autorise / capture\n(synchrone)
-maestro --> stock : réserve\n(asynchrone, message)
-maestro --> transport : expédie\n(asynchrone, webhook)
-transport ..> maestro : notifications\nde suivi
+source --> maestro : soumet une commande\n(démarre un workflow)
+ops --> maestro : visualise l'avancement
+maestro --> student : demande d'étude\n(asynchrone)
+student ..> maestro : rappel : statut\ncommande_valide_juridique
+maestro --> student : annulation d'étude\n(compensation)
+maestro --> uber : réservation\n(synchrone)
+maestro ..> source : mises à jour\nde la commande
 @enduml
 ....
 
-== Catalogue des partenaires
+== Partenaire `student`
 
-Chaque partenaire fait l'objet d'une fiche détaillée, créée en dupliquant `modeles/fiche-partenaire.adoc`.
+[horizontal]
+Rôle:: Réalise l'étude financière de la commande.
+Mode:: Asynchrone : la demande est acquittée immédiatement, le résultat arrive plus tard par un rappel.
+Délai maximal:: 3 jours.
 
-[cols="2,1,2,1,1,2", options="header"]
+=== Opération : demande d'étude financière
+
+[cols="1,2,2", options="header"]
 |===
-| Partenaire | Mode | Protocole | Délai de réponse | Idempotent ? | Fiche
+| Donnée | Sens | Source
 
-| Paiement (exemple)  | Synchrone  | REST/HTTPS          | < 2 s      | Oui (clé d'idempotence) | À créer
-| Stock (exemple)     | Asynchrone | Message (Kafka/AMQP) | < 5 min    | À compléter | À créer
-| Transport (exemple) | Asynchrone | REST et webhook      | Heures, voire jours | À compléter | À créer
+| Prix de la commande     | Entrée | Commande
+| Date de la commande     | Entrée | Commande
+| Adresse de livraison    | Entrée | Commande
+| Identifiant de corrélation | Entrée | Généré par Maestro, renvoyé par student dans le rappel
+| Statut (`commande_valide_juridique`) | Sortie (rappel) | student
 |===
+
+[IMPORTANT]
+====
+*Règle métier énoncée.* Sans réponse de student au bout de 3 jours, la commande est *considérée comme validée* (validation tacite).
+====
+
+=== Opération : annulation de l'étude (compensation)
+
+Service mis à disposition par student pour annuler une étude déjà demandée. Il est appelé quand une étape ultérieure du workflow échoue.
+
+CAUTION: À préciser : mode (synchrone ?), données attendues (identifiant de l'étude ? de la commande ?), comportement si l'étude est déjà terminée.
+
+== Partenaire `uber`
+
+[horizontal]
+Rôle:: Réserve le matériel nécessaire à la commande.
+Mode:: Synchrone : le résultat est dans la réponse.
+Condition d'appel:: La commande est validée juridiquement (explicitement ou tacitement).
+
+=== Opération : réservation du matériel
+
+[cols="1,2,2", options="header"]
+|===
+| Donnée | Sens | Source
+
+| Quantité de matériel à réserver | Entrée | Commande
+| Adresse de livraison            | Entrée | Commande
+| Statut (`materiel_reserve`)     | Sortie (réponse) | uber
+|===
+
+En cas d'échec de la réservation, l'étude financière de student est *compensée* (annulée).
+
+CAUTION: À préciser : existe-t-il une opération d'annulation de réservation chez uber ? Elle devient nécessaire dès qu'une étape *après* uber peut échouer (voir l'exemple étendu au <<exemple-etendu>>).
