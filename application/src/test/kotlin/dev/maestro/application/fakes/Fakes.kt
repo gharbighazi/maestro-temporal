@@ -1,11 +1,16 @@
 package dev.maestro.application.fakes
 
+import dev.maestro.application.port.outbound.DefinitionFiles
+import dev.maestro.application.port.outbound.ParseWorkflowResult
 import dev.maestro.application.port.outbound.PartnerGateway
+import dev.maestro.application.port.outbound.WorkflowDefinitionParser
+import dev.maestro.application.port.outbound.WorkflowVersionStore
 import dev.maestro.application.port.outbound.WorkflowDefinitions
 import dev.maestro.application.port.outbound.WorkflowInstances
 import dev.maestro.domain.definition.PartnerOperation
 import dev.maestro.domain.definition.WorkflowDefinition
 import dev.maestro.domain.definition.WorkflowDefinitionId
+import dev.maestro.domain.definition.WorkflowVersion
 import dev.maestro.domain.execution.Action
 import dev.maestro.domain.execution.PartnerResponse
 import dev.maestro.domain.execution.WorkflowInstance
@@ -26,6 +31,8 @@ class InMemoryWorkflowInstances : WorkflowInstances {
     override fun findById(id: WorkflowInstanceId) = store[id]
 
     override fun findAll() = store.values.toList()
+
+    override fun countByDefinition() = store.values.groupingBy { it.definition.id }.eachCount()
 
     override fun findIdsToWakeUpAt(now: Instant) =
         store.values
@@ -81,4 +88,32 @@ class MutableClock(private var now: Instant) : Clock() {
     override fun getZone(): ZoneId = ZoneOffset.UTC
 
     override fun withZone(zone: ZoneId?): Clock = this
+}
+
+class InMemoryWorkflowVersionStore : WorkflowVersionStore {
+    private val versions = linkedMapOf<WorkflowDefinitionId, WorkflowVersion>()
+
+    override fun findByCode(code: String) = versions.values.filter { it.id.code == code }
+
+    override fun findAll() = versions.values.toList()
+
+    override fun save(version: WorkflowVersion) {
+        versions[version.id] = version
+    }
+
+    override fun delete(id: WorkflowDefinitionId) {
+        versions.remove(id)
+    }
+}
+
+class FakeDefinitionFiles(private val workflows: List<WorkflowVersion>) : DefinitionFiles {
+    override fun canonicalNodes() = emptyList<dev.maestro.domain.definition.CanonicalNode>()
+
+    override fun workflows() = workflows
+}
+
+/** Parser knowing a fixed set of sources; any other text is invalid. */
+class MapParser(private val known: Map<String, WorkflowDefinition>) : WorkflowDefinitionParser {
+    override fun parse(source: String) =
+        known[source]?.let { ParseWorkflowResult.Parsed(it) } ?: ParseWorkflowResult.Invalid(listOf("line 1: cannot parse '$source'"))
 }

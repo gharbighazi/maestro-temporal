@@ -1,0 +1,33 @@
+[[adr-0004]]
+= ADR-0004 : Versions de workflows stockées par Maestro, immuables une fois publiées
+
+[horizontal]
+Statut:: Accepté
+Date:: 2026-11-29
+
+== Contexte
+
+Les workflows créés avec l'éditeur visuel doivent pouvoir être enregistrés puis déployés depuis l'écran, avec un historique des versions. Jusqu'ici, ils n'existaient que sous forme de fichiers YAML dans le dépôt de code, chargés au démarrage.
+
+== Décision
+
+* *Deux sources, une seule vue.*
+** Les fichiers du dépôt restent la base livrée avec l'application, en lecture seule.
+** Les versions créées avec l'éditeur sont stockées en base (table `workflow_version`), avec leur texte source YAML.
+** Un *registre* (couche application) présente au moteur l'union des versions *publiées*.
+* *Cycle de vie porté par le domaine* (agrégat `WorkflowHistory`, un par code de workflow) :
+** brouillon → publiée ;
+** une version publiée ne change plus ;
+** on ne publie qu'une version plus récente que celle en service ;
+** seul un brouillon se supprime.
+* *Le texte source est la référence.* Chaque version est relue par le même parseur que les fichiers : un brouillon invalide n'est pas enregistré, et une publication revérifie le brouillon, au cas où le catalogue aurait changé entre-temps.
+* *Les instances référencent une version exacte* (code + numéro). Comme une version publiée est immuable, sa forme lue est mise en cache, et une commande en cours n'est jamais affectée par un déploiement.
+
+== Conséquences
+
+* Un déploiement ne demande ni livraison ni redémarrage, et il est tracé (date, description, nombre de commandes par version).
+* Les workflows existent désormais à deux endroits, le dépôt et la base. Pour garder la revue de code, une version peut toujours être téléchargée depuis l'éditeur et ajoutée au dépôt.
+* Il faudra ajouter :
+** des droits d'accès, et l'auteur de chaque version ;
+** éventuellement une étape d'approbation avant le déploiement ;
+** un verrou en base si plusieurs instances de Maestro tournent en même temps : aujourd'hui, la clé primaire (code, version) empêche les doublons, mais deux publications simultanées ne sont pas sérialisées.

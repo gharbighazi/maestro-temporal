@@ -91,6 +91,12 @@ class JdbcWorkflowInstancesAdapter(
             .query { rs, _ -> WorkflowInstanceId(rs.getObject("id", UUID::class.java)) }
             .list()
 
+    override fun countByDefinition(): Map<WorkflowDefinitionId, Int> =
+        jdbc.sql("select workflow_code, workflow_version, count(*) as total from workflow_instance group by workflow_code, workflow_version")
+            .query { rs, _ -> WorkflowDefinitionId(rs.getString("workflow_code"), rs.getInt("workflow_version")) to rs.getInt("total") }
+            .list()
+            .toMap()
+
     private fun WorkflowInstance.toDocument() =
         InstanceDocument(
             order = order.toDocument(),

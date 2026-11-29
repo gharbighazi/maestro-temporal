@@ -1,11 +1,14 @@
 package dev.maestro.adapters.definitions
 
+import dev.maestro.application.port.outbound.ParseWorkflowResult
 import dev.maestro.domain.definition.CallMode
 import dev.maestro.domain.definition.Condition
 import dev.maestro.domain.definition.Decision
 import dev.maestro.domain.definition.NodeId
 import dev.maestro.domain.definition.OutcomeTrigger
 import dev.maestro.domain.definition.ValueSource
+import dev.maestro.domain.definition.VersionOrigin
+import dev.maestro.domain.definition.WorkflowDefinition
 import dev.maestro.domain.definition.WorkflowDefinitionId
 import dev.maestro.domain.order.OrderStatus
 import org.assertj.core.api.Assertions.assertThat
@@ -19,14 +22,37 @@ import java.time.Duration
 class YamlWorkflowDefinitionsAdapterTest {
     private val directory = Path.of("../../bootstrap/src/main/resources/workflows")
     private val catalogue = Files.readString(directory.resolve("catalogue.yaml"))
-    private val workflows =
-        listOf("commande-standard-v1.yaml", "commande-livree-v1.yaml").map { Files.readString(directory.resolve(it)) }
+    private val standard = Files.readString(directory.resolve("commande-standard-v1.yaml"))
+    private val delivered = Files.readString(directory.resolve("commande-livree-v1.yaml"))
+    private val adapter = YamlWorkflowDefinitionsAdapter(catalogue, listOf(standard, delivered))
+
+    private fun parsed(source: String): WorkflowDefinition = (adapter.parse(source) as ParseWorkflowResult.Parsed).definition
+
+    private fun errorsOf(source: String) = (adapter.parse(source) as ParseWorkflowResult.Invalid).errors
 
     @Test
-    fun `should load the student then uber workflow`() {
-        val definitions = YamlWorkflowDefinitionsAdapter(catalogue, workflows)
+    fun `should expose the workflow files of the repository as published versions`() {
+        val files = adapter.workflows()
 
-        val definition = definitions.latest("commande-standard")!!
+        assertThat(files.map { it.id })
+            .containsExactlyInAnyOrder(WorkflowDefinitionId("commande-standard", 1), WorkflowDefinitionId("commande-livree", 1))
+        assertThat(files).allSatisfy {
+            assertThat(it.isPublished).isTrue()
+            assertThat(it.origin).isEqualTo(VersionOrigin.REPOSITORY_FILE)
+        }
+        assertThat(files.first { it.id.code == "commande-standard" }.source.text).isEqualTo(standard)
+    }
+
+    @Test
+    fun `should expose the catalogue`() {
+        assertThat(adapter.canonicalNodes().map { it.code.value })
+            .containsExactlyInAnyOrder("student.etude-financiere", "uber.reservation-materiel", "assureur.assurance", "transporteur.livraison")
+    }
+
+    @Test
+    fun `should read the student then uber workflow`() {
+        val definition = parsed(standard)
+
         assertThat(definition.id).isEqualTo(WorkflowDefinitionId("commande-standard", 1))
         val study = definition.node(NodeId("etude-financiere"))
         assertThat(study.canonical.mode).isEqualTo(CallMode.ASYNCHRONOUS)
@@ -40,65 +66,31 @@ class YamlWorkflowDefinitionsAdapterTest {
     }
 
     @Test
-    fun `should list the latest version of every workflow`() {
-        val definitions = YamlWorkflowDefinitionsAdapter(catalogue, workflows)
+    fun `should read JSON too`() {
+        val json =
+            """{"code":"mini","version":1,"order-status-on-failure":"KO","order-status-on-anomaly":"ANOMALIE",
+               "nodes":[{"id":"assurance","canonical":"assureur.assurance","inputs":{"prix":"order.prix"},
+                         "outcomes":[{"on-status":"assure","decision":"CONTINUE"}]}]}"""
 
-        assertThat(definitions.allLatest().map { it.id.code }).containsExactlyInAnyOrder("commande-standard", "commande-livree")
+        assertThat(parsed(json).id).isEqualTo(WorkflowDefinitionId("mini", 1))
     }
 
     @Test
     fun `should cap callback timeouts when asked, for demonstrations`() {
-        val definitions = YamlWorkflowDefinitionsAdapter(catalogue, workflows, maxCallbackTimeout = Duration.ofSeconds(30))
+        val demo = YamlWorkflowDefinitionsAdapter(catalogue, listOf(standard), maxCallbackTimeout = Duration.ofSeconds(30))
 
-        val study = definitions.latest("commande-standard")!!.node(NodeId("etude-financiere"))
+        val study = (demo.parse(standard) as ParseWorkflowResult.Parsed).definition.node(NodeId("etude-financiere"))
         assertThat(study.canonical.callbackTimeout).isEqualTo(Duration.ofSeconds(30))
     }
 
     @Test
-    fun `should keep every version and return the latest`() {
-        val v2 = workflows[0].replace("version: 1", "version: 2")
-
-        val definitions = YamlWorkflowDefinitionsAdapter(catalogue, workflows + v2)
-
-        assertThat(definitions.latest("commande-standard")!!.id.version).isEqualTo(2)
-        assertThat(definitions.get(WorkflowDefinitionId("commande-standard", 1))).isNotNull
-    }
-
-    @Test
-    fun `should reject a node using an unknown canonical node`() {
-        val broken = workflows[0].replace("canonical: uber.reservation-materiel", "canonical: uber.inconnu")
+    fun `should refuse to start with an invalid or duplicated workflow file`() {
+        val broken = standard.replace("canonical: uber.reservation-materiel", "canonical: uber.inconnu")
 
         assertThatThrownBy { YamlWorkflowDefinitionsAdapter(catalogue, listOf(broken)) }
             .hasMessageContaining("unknown canonical node 'uber.inconnu'")
-    }
-}
-
-class YamlWorkflowParsingTest {
-    private val directory = Path.of("../../bootstrap/src/main/resources/workflows")
-    private val catalogue = Files.readString(directory.resolve("catalogue.yaml"))
-    private val standard = Files.readString(directory.resolve("commande-standard-v1.yaml"))
-    private val adapter = YamlWorkflowDefinitionsAdapter(catalogue, listOf(standard))
-
-    private fun errorsOf(source: String) = (adapter.parse(source) as dev.maestro.application.port.outbound.ParseWorkflowResult.Invalid).errors
-
-    @Test
-    fun `should expose the catalogue`() {
-        assertThat(adapter.catalogue().map { it.code.value })
-            .containsExactlyInAnyOrder("student.etude-financiere", "uber.reservation-materiel", "assureur.assurance", "transporteur.livraison")
-    }
-
-    @Test
-    fun `should parse a valid workflow, in YAML or in JSON`() {
-        val yaml = adapter.parse(standard.replace("version: 1", "version: 2"))
-        val json =
-            adapter.parse(
-                """{"code":"mini","version":1,"order-status-on-failure":"KO","order-status-on-anomaly":"ANOMALIE",
-                   "nodes":[{"id":"assurance","canonical":"assureur.assurance","inputs":{"prix":"order.prix"},
-                             "outcomes":[{"on-status":"assure","decision":"CONTINUE"}]}]}""",
-            )
-
-        assertThat(yaml).isInstanceOf(dev.maestro.application.port.outbound.ParseWorkflowResult.Parsed::class.java)
-        assertThat(json).isInstanceOf(dev.maestro.application.port.outbound.ParseWorkflowResult.Parsed::class.java)
+        assertThatThrownBy { YamlWorkflowDefinitionsAdapter(catalogue, listOf(standard, standard)) }
+            .hasMessageContaining("same code and version")
     }
 
     @Test

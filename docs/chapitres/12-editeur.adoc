@@ -62,6 +62,44 @@ end
 * *Le verdict du moteur fait foi* : Maestro lit le YAML avec le même code que celui qui charge le catalogue au démarrage, donc avec toutes les règles du domaine. Un YAML accepté peut être déposé tel quel dans `bootstrap/src/main/resources/workflows/`.
 * *Avertissements* : le moteur signale aussi une version déjà existante, ou plus ancienne que la version déployée.
 
+== Enregistrer, déployer, suivre les versions
+
+[plantuml, versions-cycle, svg]
+....
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+hide empty description
+state "Brouillon" as Draft #FFF3CD
+Draft : stocké par Maestro\nnon utilisé par le moteur\nmodifiable
+state "Publiée, en service" as Current #D4EDDA
+Current : utilisée par toutes\nles nouvelles commandes
+state "Publiée" as Old #EEEEEE
+Old : utilisée seulement par les\ncommandes démarrées avec elle
+
+[*] --> Draft : Enregistrer
+Draft --> Draft : Enregistrer à nouveau
+Draft --> Current : Déployer
+Draft --> [*] : Supprimer
+Current --> Old : une version plus récente\nest déployée
+@enduml
+....
+
+* *Enregistrer* stocke le workflow comme *brouillon* dans Maestro. Le code et la version sont lus dans le YAML. Le moteur n'utilise jamais un brouillon.
+* *Déployer* publie la version : *toutes les nouvelles commandes* l'utilisent aussitôt. Les commandes déjà démarrées gardent leur version jusqu'au bout.
+* *Une version publiée ne change plus.* Pour la faire évoluer, l'éditeur l'ouvre comme base de la version suivante. On ne peut déployer qu'une version plus récente que celle en service.
+* *Revenir en arrière* consiste à ouvrir une ancienne version et à la déployer sous un nouveau numéro : l'historique reste complet.
+* *Les fichiers du dépôt* (`workflows/*.yaml`) restent la base livrée avec l'application. Ils apparaissent dans l'historique comme versions publiées, en lecture seule.
+
+.Déploiement d'une nouvelle version depuis l'éditeur
+image::versions-deploiement.png[Dialogue de déploiement, width=100%]
+
+.Onglet Versions : historique, commandes par version, comparaison du contenu entre deux versions
+image::versions-historique.png[Historique des versions, width=100%]
+
+Par défaut, la comparaison porte sur le *contenu* : les deux versions sont regénérées dans le même format, donc seuls les vrais changements apparaissent. Une case permet de comparer le texte source brut, commentaires compris.
+
 == API
 
 [cols="2,3", options="header"]
@@ -76,10 +114,26 @@ end
 
 | `POST /api/workflows/validate`
 | Corps : le workflow en YAML ou en JSON. Réponse : `valid`, `errors`, `warnings` et, s'il est valide, le workflow tel que le moteur l'a compris.
+
+| `GET /api/workflow-histories`
+| Tous les workflows et toutes leurs versions : statut, origine (fichier du dépôt ou éditeur), dates, description, nombre de commandes, version en service.
+
+| `GET /api/workflows/{code}/versions/{version}`
+| Une version, avec son texte source.
+
+| `POST /api/workflows/drafts`
+| Corps : `{ "source": "<YAML>", "comment": "…" }`. Enregistre ou remplace le brouillon. `422` avec la liste des erreurs si le workflow est invalide, `409` si cette version est déjà publiée.
+
+| `POST /api/workflows/{code}/versions/{version}/publish`
+| Déploie un brouillon. `409` si la version est déjà publiée ou n'est pas plus récente que celle en service.
+
+| `DELETE /api/workflows/{code}/versions/{version}`
+| Supprime un brouillon (`409` pour une version publiée).
 |===
 
 == Limites actuelles
 
-* *Pas d'enregistrement côté serveur* : le workflow se récupère par copie ou téléchargement, puis s'ajoute au dépôt et passe en revue comme le reste du code. Un déploiement depuis l'écran demanderait un stockage des workflows en base, avec des droits d'accès.
+* *Pas de droits d'accès* : tout utilisateur de l'écran peut déployer. Avant un usage réel, il faudra une authentification, un rôle « concepteur de workflows », et l'auteur de chaque version dans l'historique.
+* *Validation à quatre yeux absente* : un déploiement est immédiat. Une étape de relecture (« proposer » puis « approuver ») pourra s'ajouter au cycle de vie des versions.
 * *La disposition des nœuds n'est pas enregistrée* dans le YAML : à l'ouverture, elle est recalculée automatiquement.
 * *Délais de démonstration* : la palette affiche les délais du catalogue tels que le moteur les applique, donc plafonnés en démonstration (« 1 min » au lieu de 3 jours).

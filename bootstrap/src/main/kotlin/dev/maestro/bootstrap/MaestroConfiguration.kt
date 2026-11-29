@@ -3,21 +3,31 @@ package dev.maestro.bootstrap
 import dev.maestro.adapters.definitions.YamlWorkflowDefinitionsAdapter
 import dev.maestro.adapters.partners.HttpPartnerGatewayAdapter
 import dev.maestro.adapters.persistence.JdbcWorkflowInstancesAdapter
+import dev.maestro.adapters.persistence.JdbcWorkflowVersionStoreAdapter
 import dev.maestro.application.port.inbound.WakeUpDueInstances
+import dev.maestro.application.port.outbound.DefinitionFiles
 import dev.maestro.application.port.outbound.PartnerGateway
 import dev.maestro.application.port.outbound.WorkflowDefinitionParser
 import dev.maestro.application.port.outbound.WorkflowDefinitions
 import dev.maestro.application.port.outbound.WorkflowInstances
+import dev.maestro.application.port.outbound.WorkflowVersionStore
+import dev.maestro.application.usecase.DeleteWorkflowDraftUseCase
 import dev.maestro.application.usecase.GetWorkflowInstanceUseCase
+import dev.maestro.application.usecase.GetWorkflowVersionUseCase
 import dev.maestro.application.usecase.InstanceChangeFeed
 import dev.maestro.application.usecase.InstanceUpdater
 import dev.maestro.application.usecase.ListCanonicalNodesUseCase
 import dev.maestro.application.usecase.ListWorkflowDefinitionsUseCase
+import dev.maestro.application.usecase.ListWorkflowHistoriesUseCase
 import dev.maestro.application.usecase.ListWorkflowInstancesUseCase
+import dev.maestro.application.usecase.PublishWorkflowVersionUseCase
 import dev.maestro.application.usecase.ReceiveCallbackUseCase
+import dev.maestro.application.usecase.SaveWorkflowDraftUseCase
 import dev.maestro.application.usecase.StartWorkflowUseCase
 import dev.maestro.application.usecase.ValidateWorkflowDefinitionUseCase
 import dev.maestro.application.usecase.WakeUpDueInstancesUseCase
+import dev.maestro.application.usecase.WorkflowHistories
+import dev.maestro.application.usecase.WorkflowRegistry
 import dev.maestro.domain.definition.PartnerCode
 import dev.partnersim.SimulatorConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -49,6 +59,54 @@ class EngineConfiguration {
 
     @Bean
     fun instanceChangeFeed() = InstanceChangeFeed()
+
+    /** The workflows the engine runs: repository files plus versions published with the editor. */
+    @Bean
+    fun workflowRegistry(
+        files: DefinitionFiles,
+        store: WorkflowVersionStore,
+        parser: WorkflowDefinitionParser,
+    ) = WorkflowRegistry(files, store, parser)
+
+    @Bean
+    fun workflowHistories(
+        files: DefinitionFiles,
+        store: WorkflowVersionStore,
+    ) = WorkflowHistories(files, store)
+
+    @Bean
+    fun saveWorkflowDraft(
+        parser: WorkflowDefinitionParser,
+        histories: WorkflowHistories,
+        store: WorkflowVersionStore,
+        clock: Clock,
+    ) = SaveWorkflowDraftUseCase(parser, histories, store, clock)
+
+    @Bean
+    fun publishWorkflowVersion(
+        parser: WorkflowDefinitionParser,
+        histories: WorkflowHistories,
+        store: WorkflowVersionStore,
+        clock: Clock,
+    ) = PublishWorkflowVersionUseCase(parser, histories, store, clock)
+
+    @Bean
+    fun deleteWorkflowDraft(
+        histories: WorkflowHistories,
+        store: WorkflowVersionStore,
+    ) = DeleteWorkflowDraftUseCase(histories, store)
+
+    @Bean
+    fun listWorkflowHistories(
+        histories: WorkflowHistories,
+        instances: WorkflowInstances,
+    ) = ListWorkflowHistoriesUseCase(histories, instances)
+
+    @Bean
+    fun getWorkflowVersion(
+        histories: WorkflowHistories,
+        parser: WorkflowDefinitionParser,
+    ) = GetWorkflowVersionUseCase(histories, parser)
 
     @Bean
     fun instanceUpdater(
@@ -97,8 +155,9 @@ class EngineConfiguration {
 
 @Configuration(proxyBeanMethods = false)
 class AdaptersConfiguration {
+    /** Catalogue and workflow files of the repository, and the parser of the definition language. */
     @Bean
-    fun workflowDefinitions(
+    fun definitionFiles(
         resources: ResourcePatternResolver,
         properties: MaestroProperties,
     ): YamlWorkflowDefinitionsAdapter {
@@ -109,6 +168,9 @@ class AdaptersConfiguration {
                 .map { it.getContentAsString(Charsets.UTF_8) }
         return YamlWorkflowDefinitionsAdapter(catalogue, workflows, properties.maxCallbackTimeout)
     }
+
+    @Bean
+    fun workflowVersionStore(jdbc: JdbcClient) = JdbcWorkflowVersionStoreAdapter(jdbc)
 
     @Bean
     fun workflowInstances(

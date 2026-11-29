@@ -49,8 +49,8 @@ nodes:
     expect(JSON.parse(toJson(draft))).toEqual(toDocument(draft));
   });
 
-  it("opens an existing workflow as its next version", () => {
-    expect(fromDefinition(standardWorkflow).version).toBe(2);
+  it("opens a workflow with its own code and version", () => {
+    expect(fromDefinition(standardWorkflow)).toMatchObject({ code: "commande-standard", version: 1 });
   });
 });
 

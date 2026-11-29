@@ -1,14 +1,15 @@
 import clsx from "clsx";
-import { Activity, FlaskConical, ListTree, PencilRuler, Radio } from "lucide-react";
+import { Activity, FlaskConical, History, ListTree, PencilRuler, Radio } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useInstances, useLiveUpdates, usePending, type LiveStatus } from "./api/queries";
 import { InstanceList } from "./components/InstanceList";
 import { InstanceView } from "./components/InstanceView";
 import { SimulatorsPage } from "./components/SimulatorsPage";
 import { StartOrderForm } from "./components/StartOrderForm";
-import { EditorPage } from "./editor/EditorPage";
+import { EditorPage, type OpenRequest } from "./editor/EditorPage";
+import { VersionsPage } from "./editor/VersionsPage";
 
-type Page = "instances" | "editor" | "simulators";
+type Page = "instances" | "editor" | "versions" | "simulators";
 
 export function App() {
   const live = useLiveUpdates();
@@ -16,6 +17,12 @@ export function App() {
   const pending = usePending();
   const [page, setPage] = useState<Page>("instances");
   const [chosenId, setChosenId] = useState<string | null>(null);
+  const [openRequest, setOpenRequest] = useState<OpenRequest | null>(null);
+
+  const openInEditor = (code: string, version: number) => {
+    setOpenRequest({ code, version, nonce: Date.now() });
+    setPage("editor");
+  };
   const selectedId = chosenId ?? instances.data?.[0]?.id ?? null;
 
   const openInstance = (id: string) => {
@@ -43,6 +50,9 @@ export function App() {
             <NavButton active={page === "editor"} onClick={() => setPage("editor")} icon={<PencilRuler className="size-4" />}>
               Éditeur
             </NavButton>
+            <NavButton active={page === "versions"} onClick={() => setPage("versions")} icon={<History className="size-4" />}>
+              Versions
+            </NavButton>
             <NavButton active={page === "simulators"} onClick={() => setPage("simulators")} icon={<FlaskConical className="size-4" />}>
               Simulateurs
               {(pending.data?.length ?? 0) > 0 && (
@@ -64,7 +74,9 @@ export function App() {
             <InstanceView instanceId={selectedId} />
           </div>
         ) : page === "editor" ? (
-          <EditorPage />
+          <EditorPage openRequest={openRequest} />
+        ) : page === "versions" ? (
+          <VersionsPage onOpenInEditor={openInEditor} />
         ) : (
           <SimulatorsPage onOpenInstance={openInstance} />
         )}

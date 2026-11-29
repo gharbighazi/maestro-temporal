@@ -10,7 +10,36 @@ export const keys = {
   simulators: ["simulators"] as const,
 };
 
-export const useWorkflows = () => useQuery({ queryKey: keys.workflows, queryFn: api.workflows, staleTime: Infinity });
+export const useWorkflows = () => useQuery({ queryKey: keys.workflows, queryFn: api.workflows });
+
+export const useHistories = () => useQuery({ queryKey: ["histories"], queryFn: api.histories });
+
+export const useVersion = (code: string | null, version: number | null) =>
+  useQuery({
+    queryKey: ["version", code, version],
+    queryFn: () => api.version(code ?? "", version ?? 0),
+    enabled: code !== null && version !== null,
+  });
+
+/** Saving and publishing change the workflows the engine runs: refresh every list that shows them. */
+export function useVersionActions() {
+  const client = useQueryClient();
+  const refresh = async () => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ["histories"] }),
+      client.invalidateQueries({ queryKey: ["version"] }),
+      client.invalidateQueries({ queryKey: keys.workflows }),
+    ]);
+  };
+  return {
+    saveDraft: useMutation({ mutationFn: (input: { source: string; comment: string }) => api.saveDraft(input.source, input.comment), onSuccess: refresh }),
+    publish: useMutation({
+      mutationFn: (input: { code: string; version: number; comment: string }) => api.publish(input.code, input.version, input.comment),
+      onSuccess: refresh,
+    }),
+    deleteDraft: useMutation({ mutationFn: (input: { code: string; version: number }) => api.deleteDraft(input.code, input.version), onSuccess: refresh }),
+  };
+}
 
 export const useCatalogue = () => useQuery({ queryKey: ["catalogue"], queryFn: api.catalogue, staleTime: Infinity });
 

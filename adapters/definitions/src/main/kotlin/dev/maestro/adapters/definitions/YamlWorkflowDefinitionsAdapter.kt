@@ -1,8 +1,8 @@
 package dev.maestro.adapters.definitions
 
+import dev.maestro.application.port.outbound.DefinitionFiles
 import dev.maestro.application.port.outbound.ParseWorkflowResult
 import dev.maestro.application.port.outbound.WorkflowDefinitionParser
-import dev.maestro.application.port.outbound.WorkflowDefinitions
 import dev.maestro.domain.definition.CallMode
 import dev.maestro.domain.definition.CanonicalNode
 import dev.maestro.domain.definition.CanonicalNodeCode
@@ -20,6 +20,8 @@ import dev.maestro.domain.definition.RetryPolicy
 import dev.maestro.domain.definition.ValueSource
 import dev.maestro.domain.definition.WorkflowDefinition
 import dev.maestro.domain.definition.WorkflowDefinitionId
+import dev.maestro.domain.definition.WorkflowSource
+import dev.maestro.domain.definition.WorkflowVersion
 import dev.maestro.domain.order.OrderStatus
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.PropertyNamingStrategies
@@ -29,9 +31,8 @@ import tools.jackson.module.kotlin.readValue
 import java.time.Duration
 
 /**
- * Workflow definitions written in YAML by developers (Q-12): one catalogue of canonical nodes,
- * and one file per workflow version. Every version stays available, so that a running instance
- * keeps the version it started with.
+ * The definition language (YAML, or JSON which is a subset of YAML) and the files delivered with the
+ * application: the catalogue of canonical nodes and the workflows of the repository (read-only).
  *
  * @param maxCallbackTimeout optional ceiling applied to callback timeouts, to demonstrate a
  *   3-day deadline in a few seconds. Never set it in production.
@@ -40,26 +41,21 @@ class YamlWorkflowDefinitionsAdapter(
     catalogueYaml: String,
     workflowYamls: List<String>,
     maxCallbackTimeout: Duration? = null,
-) : WorkflowDefinitions, WorkflowDefinitionParser {
+) : DefinitionFiles, WorkflowDefinitionParser {
     private val catalogue: Map<CanonicalNodeCode, CanonicalNode> = parseCatalogue(catalogueYaml, maxCallbackTimeout)
-    private val definitions: Map<WorkflowDefinitionId, WorkflowDefinition>
+    private val files: List<WorkflowVersion>
 
     init {
-        definitions =
-            workflowYamls
-                .map { parseWorkflow(it, catalogue) }
-                .associateBy { it.id }
-        require(definitions.size == workflowYamls.size) { "Two workflow files declare the same code and version" }
+        files =
+            workflowYamls.map { source ->
+                WorkflowVersion.repositoryFile(parseWorkflow(source, catalogue).id, WorkflowSource(source))
+            }
+        require(files.map { it.id }.distinct().size == files.size) { "Two workflow files declare the same code and version" }
     }
 
-    override fun latest(code: String): WorkflowDefinition? =
-        definitions.values.filter { it.id.code == code }.maxByOrNull { it.id.version }
+    override fun canonicalNodes(): List<CanonicalNode> = catalogue.values.toList()
 
-    override fun get(id: WorkflowDefinitionId): WorkflowDefinition? = definitions[id]
-
-    override fun allLatest(): List<WorkflowDefinition> = definitions.keys.map { it.code }.distinct().mapNotNull(::latest)
-
-    override fun catalogue(): List<CanonicalNode> = catalogue.values.toList()
+    override fun workflows(): List<WorkflowVersion> = files
 
     /** Same parsing and checks as the workflows of the catalogue: what passes here can be deployed as is. */
     override fun parse(source: String): ParseWorkflowResult {

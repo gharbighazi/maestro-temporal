@@ -61,12 +61,12 @@ export function newNode(draft: DraftWorkflow, canonical: CanonicalNode, position
   };
 }
 
-/** Opens an existing workflow in the editor, laid out from left to right. */
+/** Opens a workflow in the editor (same code and version), laid out from left to right. */
 export function fromDefinition(definition: WorkflowDefinition): DraftWorkflow {
   const positions = layoutGraph(definition.nodes);
   return {
     code: definition.code,
-    version: definition.version + 1,
+    version: definition.version,
     orderStatusOnFailure: definition.orderStatusOnFailure,
     orderStatusOnAnomaly: definition.orderStatusOnAnomaly,
     nodes: definition.nodes.map((node) => ({

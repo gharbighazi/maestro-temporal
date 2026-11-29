@@ -131,3 +131,34 @@ export interface PendingRequest {
   callbacksSent: number;
   lastStatus: string | null;
 }
+
+export type VersionStatus = "DRAFT" | "PUBLISHED";
+export type VersionOrigin = "REPOSITORY_FILE" | "EDITOR";
+
+export interface VersionSummary {
+  code: string;
+  version: number;
+  status: VersionStatus;
+  origin: VersionOrigin;
+  comment: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+  publishedAt: string | null;
+  /** Version used for new orders. */
+  current: boolean;
+  instances: number;
+}
+
+export interface WorkflowHistory {
+  code: string;
+  current: number | null;
+  nextVersion: number;
+  versions: VersionSummary[];
+}
+
+export interface VersionDetails {
+  summary: VersionSummary;
+  source: string;
+  workflow: WorkflowDefinition | null;
+  errors: string[];
+}

@@ -89,6 +89,14 @@ class JdbcWorkflowInstancesAdapterTest {
     }
 
     @Test
+    fun `should count the instances of each workflow version`() {
+        adapter.save(aStartedInstance())
+        adapter.save(aStartedInstance())
+
+        assertThat(adapter.countByDefinition()).isEqualTo(mapOf(Fixtures.studentThenUber().id to 2))
+    }
+
+    @Test
     fun `should restore every kind of node state`() {
         val instance = aStartedInstance()
         instance.recordCallResponse(STUDY, 1, PartnerResponse.Unavailable("503"), T0)

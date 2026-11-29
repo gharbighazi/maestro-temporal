@@ -12,3 +12,6 @@ class UnknownWorkflowInstance(val id: WorkflowInstanceId) : ApplicationException
 
 class UnknownNode(val instanceId: WorkflowInstanceId, val nodeId: NodeId) :
     ApplicationException("Workflow instance $instanceId has no node $nodeId")
+
+/** The workflow does not satisfy the rules of the engine. */
+class InvalidWorkflowDefinition(val errors: List<String>) : ApplicationException("Invalid workflow: ${errors.joinToString("; ")}")

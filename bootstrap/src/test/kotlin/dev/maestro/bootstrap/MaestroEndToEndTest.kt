@@ -169,4 +169,47 @@ class MaestroEndToEndTest {
         assertThat(invalid["valid"]).isEqualTo(false)
         assertThat((invalid["errors"] as List<*>).single().toString()).contains("unknown canonical node 'uber.inconnu'")
     }
+
+    @Test
+    fun `a version published with the editor is used by new orders, running orders keep theirs`() {
+        val shipped = javaClass.getResource("/workflows/commande-standard-v1.yaml")!!.readText()
+        val v1 = shipped.replace("code: commande-standard", "code: commande-e2e")
+        val v2 = v1.replace("version: 1", "version: 2").replace("order-status: MATERIEL_RESERVE", "order-status: RESERVE_V2")
+        fun saveAndPublish(source: String, version: Int) {
+            client.post().uri("/api/workflows/drafts").contentType(MediaType.APPLICATION_JSON)
+                .body(mapOf("source" to source, "comment" to "v$version")).retrieve().toBodilessEntity()
+            client.post().uri("/api/workflows/commande-e2e/versions/$version/publish").retrieve().toBodilessEntity()
+        }
+        fun startE2eOrder(orderId: String): String =
+            checkNotNull(
+                client.post().uri("/api/workflows/commande-e2e/instances").contentType(MediaType.APPLICATION_JSON)
+                    .body(mapOf("orderId" to orderId, "attributes" to mapOf("prix" to "1", "date" to "2026-11-29", "adresseLivraison" to "x", "quantiteMateriel" to "1")))
+                    .retrieve().body<Map<String, String>>()?.get("instanceId"),
+            )
+
+        saveAndPublish(v1, 1)
+        val first = startE2eOrder("cmd-e2e-v1")
+        saveAndPublish(v2, 2)
+        val second = startE2eOrder("cmd-e2e-v2")
+
+        listOf(first, second).forEach { id ->
+            eventually { assertThat(simulator.pendingRequests().any { it.callbackUrl.path.contains(id) }).isTrue() }
+            simulator.sendCallback(pendingStudyFor(id).id, "commande_valide_juridique")
+        }
+        eventually {
+            assertThat(orderStatus(first)).isEqualTo("MATERIEL_RESERVE")
+            assertThat(orderStatus(second)).isEqualTo("RESERVE_V2")
+        }
+        assertThat((instance(first)["workflow"] as Map<*, *>)["version"]).isEqualTo(1)
+        assertThat((instance(second)["workflow"] as Map<*, *>)["version"]).isEqualTo(2)
+
+        val histories = client.get().uri("/api/workflow-histories").retrieve().body<List<Map<String, Any?>>>()!!
+        val e2e = histories.single { it["code"] == "commande-e2e" }
+        assertThat(e2e["current"]).isEqualTo(2)
+        assertThat((e2e["versions"] as List<*>).map { (it as Map<*, *>)["instances"] }).containsExactly(1, 1)
+
+        val conflict = client.post().uri("/api/workflows/drafts").contentType(MediaType.APPLICATION_JSON)
+            .body(mapOf("source" to v2)).exchange { _, response -> response.statusCode.value() }
+        assertThat(conflict).isEqualTo(409)
+    }
 }

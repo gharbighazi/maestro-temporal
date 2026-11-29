@@ -3,6 +3,7 @@ package dev.maestro.application.port.outbound
 import dev.maestro.domain.definition.CanonicalNode
 import dev.maestro.domain.definition.WorkflowDefinition
 import dev.maestro.domain.definition.WorkflowDefinitionId
+import dev.maestro.domain.definition.WorkflowVersion
 import dev.maestro.domain.execution.Action
 import dev.maestro.domain.execution.PartnerResponse
 import dev.maestro.domain.execution.WorkflowInstance
@@ -19,6 +20,27 @@ interface WorkflowInstances {
 
     /** Unfinished instances whose next wake-up is at or before [now]. */
     fun findIdsToWakeUpAt(now: Instant): List<WorkflowInstanceId>
+
+    /** Number of instances (whatever their status) started with each workflow version. */
+    fun countByDefinition(): Map<WorkflowDefinitionId, Int>
+}
+
+/** Workflows and canonical nodes delivered with the application (files of the code repository, read-only). */
+interface DefinitionFiles {
+    fun canonicalNodes(): List<CanonicalNode>
+
+    fun workflows(): List<WorkflowVersion>
+}
+
+/** Versions written with the visual editor (drafts and published versions). */
+interface WorkflowVersionStore {
+    fun findByCode(code: String): List<WorkflowVersion>
+
+    fun findAll(): List<WorkflowVersion>
+
+    fun save(version: WorkflowVersion)
+
+    fun delete(id: WorkflowDefinitionId)
 }
 
 interface WorkflowDefinitions {
