@@ -1,0 +1,47 @@
+[[adr-0003]]
+= ADR-0003 : Écran de suivi en React, avec React Flow
+
+[horizontal]
+Statut:: Accepté
+Date:: 2026-11-29
+
+== Contexte
+
+La première version de l'écran de suivi était une page HTML avec du JavaScript simple et un graphe Mermaid. Elle suffisait à démontrer le prototype, mais ses limites apparaissaient déjà :
+
+* le graphe Mermaid est une image redessinée à chaque changement, sans zoom ni mini-carte, et peu lisible au-delà de quelques nœuds ;
+* le code de la page grossissait sans structure ni typage, et sans aucun test.
+
+On veut un écran moderne, interactif, et une base solide pour la suite, en particulier un futur *éditeur visuel de workflows*.
+
+== Options étudiées
+
+[cols="1,2,2", options="header"]
+|===
+| Option | Pour | Contre
+
+| *React + TypeScript + Vite, React Flow* (retenue)
+| Bibliothèque de référence pour les graphes de workflow (React Flow) ; plus grand écosystème ; pile la mieux connue des outils d'IA qui génèrent des interfaces.
+| Ajoute une chaîne Node au build.
+
+| Angular (signals)
+| Cadre très structuré, apprécié des équipes Java.
+| Pas d'équivalent aussi mûr à React Flow ; plus lourd pour un seul écran.
+
+| HTMX + Alpine.js, rendu côté serveur
+| Aucun build JavaScript ; logique côté Kotlin.
+| Un graphe interactif reste du JavaScript à écrire à la main.
+|===
+
+== Décision
+
+* Un module Maven `frontend` : *React 19*, *TypeScript* strict, *Vite*, *Tailwind CSS 4*, *React Flow* et *dagre* pour le graphe, *TanStack Query* pour les données.
+* Maven installe Node localement (`frontend-maven-plugin`), puis construit et teste l'écran. Le résultat est un jar servi par Spring Boot : on garde un seul livrable et un seul `mvn verify`.
+* Le temps réel reste en *Server-Sent Events* : le serveur signale les changements et l'écran recharge ce qu'il affiche.
+* Les versions des dépendances sont figées (`package-lock.json`, versions exactes).
+
+== Conséquences
+
+* `mvn verify` télécharge Node à la première exécution. Pour un build backend seul : `mvn verify -Dskip.npm -Dskip.installnodenpm`.
+* En développement, `npm run dev` dans `frontend/` relance l'écran à chaque modification de code, avec les appels API redirigés vers Maestro sur le port 8080.
+* Le bundle fait environ 190 Ko compressé, ce qui convient pour un outil interne servi par le même hôte.

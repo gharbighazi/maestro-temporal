@@ -17,18 +17,11 @@
         <dependency><groupId>dev.maestro</groupId><artifactId>maestro-adapter-partners</artifactId></dependency>
         <dependency><groupId>dev.maestro</groupId><artifactId>maestro-adapter-rest</artifactId></dependency>
         <dependency><groupId>dev.maestro</groupId><artifactId>maestro-simulators</artifactId></dependency>
+        <dependency><groupId>dev.maestro</groupId><artifactId>maestro-frontend</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-jdbc</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-restclient</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-flyway</artifactId></dependency>
-        <!-- Graph rendering of the visualisation page, served locally (no CDN at runtime). The bundle is
-             standalone, so its npm dependencies are excluded. -->
-        <dependency>
-            <groupId>org.webjars.npm</groupId>
-            <artifactId>mermaid</artifactId>
-            <version>11.17.2</version>
-            <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
-        </dependency>
         <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>runtime</scope></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit</artifactId><scope>test</scope></dependency>

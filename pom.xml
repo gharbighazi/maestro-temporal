@@ -26,6 +26,7 @@
         <module>adapters/partners</module>
         <module>adapters/rest</module>
         <module>simulators</module>
+        <module>frontend</module>
         <module>bootstrap</module>
     </modules>
 
@@ -33,6 +34,7 @@
         <java.version>21</java.version>
         <archunit.version>1.5.1</archunit.version>
         <awaitility.version>4.3.0</awaitility.version>
+        <skipTests>false</skipTests>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
@@ -71,6 +73,11 @@
             <dependency>
                 <groupId>dev.maestro</groupId>
                 <artifactId>maestro-simulators</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.maestro</groupId>
+                <artifactId>maestro-frontend</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

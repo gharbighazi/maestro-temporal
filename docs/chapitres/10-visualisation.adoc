@@ -74,17 +74,40 @@ C --> D
 
 == Réalisation dans le prototype
 
-L'écran est servi par l'application à l'adresse `http://localhost:8080/`. Il se met à jour en temps réel : un clic sur un nœud du graphe affiche son détail.
+L'écran est une application React servie par Maestro à l'adresse `http://localhost:8080/`. Il se met à jour en temps réel ; un clic sur un nœud du graphe ouvre son détail.
 
-.Exemple 2 en cours : les deux branches parallèles ont réussi, la livraison attend le rappel du transporteur
+.Exemple 2 en cours : les deux branches parallèles ont réussi, la livraison attend le rappel du transporteur (arcs animés, compte à rebours)
 image::visualisation-parallele.png[Instance en cours, avec branches parallèles, width=100%]
 
 .Exemple 1 en échec : uber a refusé la réservation, l'étude financière de student a été annulée (compensée)
 image::visualisation-compensation.png[Instance échouée et compensée, width=100%]
 
+.Thème sombre, suivant le réglage du système : la même instance, terminée
+image::visualisation-sombre.png[Thème sombre, width=100%]
+
+.Simulateurs : comportement de chaque opération de partenaire et rappels asynchrones à envoyer à la main
+image::visualisation-simulateurs.png[Simulateurs, width=100%]
+
 == Choix techniques
 
-* *Une seule source de vérité :* le journal et l'état des nœuds, stockés dans l'instance (R10). L'écran n'en est qu'une projection.
-* *Rendu du graphe :* Mermaid, embarqué dans l'application (WebJar) : aucun accès Internet nécessaire.
-* *Temps réel :* Server-Sent Events (`GET /api/events`). À chaque changement d'une instance, le serveur envoie son identifiant et l'écran recharge ce qu'il affiche. C'est plus simple que WebSocket, et suffisant puisque le flux va du serveur vers le navigateur.
-* *Simulateurs :* un panneau permet de choisir le comportement de chaque opération de partenaire (répond, acquitte puis rappelle, acquitte et attend, refuse, en panne) et d'envoyer à la main les rappels asynchrones : validation, refus, rappel en double ou tardif.
+Voir <<adr-0003>> pour la justification.
+
+[cols="1,3", options="header"]
+|===
+| Besoin | Solution
+
+| Graphe interactif (zoom, mini-carte, nœuds riches, arcs animés)
+| *React Flow* (`@xyflow/react`), avec une mise en page automatique de gauche à droite (*dagre*) calculée à partir de la définition du workflow.
+
+| Données à jour sans rechargement
+| *Server-Sent Events* (`GET /api/events`) : à chaque changement d'une instance, le serveur envoie son identifiant et l'écran invalide son cache *TanStack Query*, qui recharge ce qui est affiché. Une relecture toutes les 15 s sert de filet de sécurité si le flux est coupé.
+
+| Interface moderne et cohérente, clair et sombre
+| *Tailwind CSS 4* avec des jetons de design (couleurs, police) définis à un seul endroit (`frontend/src/index.css`), composants écrits dans le style shadcn/ui, icônes *Lucide*.
+
+| Code sûr et maintenable
+| *TypeScript* strict ; les types de l'API reflètent les DTO du backend (`frontend/src/api/types.ts`). Tests *Vitest* et *Testing Library*.
+
+| Un seul livrable
+| *Vite* construit l'écran dans le jar `maestro-frontend`, servi par Spring Boot : un seul `java -jar`, aucun serveur web à part, aucun CDN.
+|===

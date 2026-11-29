@@ -20,7 +20,7 @@ skinparam shadowing false
 skinparam componentStyle rectangle
 
 package "bootstrap" {
-  [Configuration Spring\nplanificateur des échéances\nécran de suivi (HTML)] as bootC
+  [Configuration Spring\nplanificateur des échéances] as bootC
 }
 package "adapters" {
   [rest\n(API, rappels, SSE)] as restC
@@ -35,6 +35,7 @@ package "domain" {
   [WorkflowDefinition\nWorkflowInstance (agrégat)\nrègles R1 à R10] as domainC
 }
 [simulators\n(démo uniquement)] as simC
+[frontend\n(React, écran de suivi)] as frontC
 
 restC --> appC
 defsC ..|> appC
@@ -47,6 +48,8 @@ bootC --> persistC
 bootC --> partnersC
 bootC --> simC
 partnersC ..> simC : HTTP
+bootC --> frontC
+frontC ..> restC : HTTP + SSE
 @enduml
 ....
 

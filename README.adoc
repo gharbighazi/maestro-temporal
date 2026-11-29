@@ -17,10 +17,12 @@ mvn verify                                               # compile et exécute t
 java -jar bootstrap/target/maestro-bootstrap-0.1.0-SNAPSHOT.jar
 ----
 
+Le premier `mvn verify` télécharge Node : Maven l'installe dans `frontend/`, aucune installation globale n'est nécessaire.
+
 Ouvrir http://localhost:8080/ :
 
 * démarrer une commande sur `commande-standard` (student → uber) ou `commande-livree` (branches parallèles) ;
-* dans le panneau *Simulateurs*, valider ou refuser l'étude de student, ou mettre uber en panne pour voir les relances et la compensation ;
+* dans l'onglet *Simulateurs*, valider ou refuser l'étude de student, ou mettre uber en panne pour voir les relances et la compensation ;
 * sans réponse de student, la commande est validée tacitement au bout de *60 secondes*. C'est un réglage de démonstration : le délai réel est de 3 jours.
 
 == Organisation du code
@@ -36,8 +38,20 @@ Architecture hexagonale, une couche par module Maven (voir l'ADR-0002 dans la do
 | `adapters/partners` | Appels HTTP aux partenaires.
 | `adapters/rest` | API REST, réception des rappels, flux temps réel (SSE).
 | `simulators/` | Partenaires simulés, pour la démonstration et les tests uniquement.
-| `bootstrap/` | Application Spring Boot : configuration, planificateur des échéances, écran de suivi.
+| `frontend/` | Écran de suivi : React, TypeScript, Vite, Tailwind, React Flow, TanStack Query.
+| `bootstrap/` | Application Spring Boot : configuration, planificateur des échéances.
 |===
+
+== Développer l'écran de suivi
+
+[source,bash]
+----
+java -jar bootstrap/target/maestro-bootstrap-0.1.0-SNAPSHOT.jar   # backend sur le port 8080
+cd frontend && npm install && npm run dev                        # écran sur http://localhost:5173, rechargé à chaque modification
+npm test                                                         # tests Vitest
+----
+
+Pour un build backend seul, sans Node : `mvn verify -Dskip.npm -Dskip.installnodenpm`.
 
 == Documentation
 

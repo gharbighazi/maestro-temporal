@@ -1,6 +1,6 @@
 = Maestro : expression du besoin
 :author: Équipe Maestro
-:revnumber: 0.3
+:revnumber: 0.4
 :revdate: 2026-11-28
 :doctype: book
 :toc: left
@@ -53,3 +53,5 @@ include::{chapitres}/09-questions-ouvertes.adoc[leveloffset=+1]
 include::adr/0001-format-documentation.adoc[leveloffset=+1]
 
 include::adr/0002-moteur-maison-hexagonal.adoc[leveloffset=+1]
+
+include::adr/0003-frontend-react.adoc[leveloffset=+1]
