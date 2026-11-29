@@ -1,12 +1,11 @@
-import clsx from "clsx";
-import { AlertTriangle, CheckCircle2, CircleDot, Clock, MousePointerClick, Workflow, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, CircleDot, Clock, GaugeCircle, MousePointerClick, Tag, Workflow, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useInstance } from "../api/queries";
 import type { InstanceDetail, JournalEntry, NodeDefinition, NodeRun } from "../api/types";
 import { hasDeadline, INSTANCE_STATUSES, JOURNAL_LABELS, JOURNAL_TONES, NODE_STATES, nodeLabel } from "../domain/states";
 import { formatDateTime, formatDuration, formatTime } from "../domain/time";
 import { WorkflowGraph } from "./WorkflowGraph";
-import { Badge, Button, Card, Countdown, EmptyState, KeyValues } from "./ui/primitives";
+import { Badge, Button, Card, Countdown, EmptyState, KeyValues, tabClass } from "./ui/primitives";
 
 export function InstanceView({ instanceId }: { instanceId: string | null }) {
   const instance = useInstance(instanceId);
@@ -32,7 +31,7 @@ export function InstanceView({ instanceId }: { instanceId: string | null }) {
       <InstanceHeader detail={detail} />
 
       <Card className="overflow-hidden">
-        <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+        <div className="flex items-center justify-between border-b border-line px-5 py-3">
           <h3 className="text-sm font-semibold">
             Graphe <span className="font-normal text-ink-muted">· {detail.workflow.code} v{detail.workflow.version}</span>
           </h3>
@@ -72,29 +71,37 @@ export function InstanceView({ instanceId }: { instanceId: string | null }) {
 
 function InstanceHeader({ detail }: { detail: InstanceDetail }) {
   const deadlines = detail.nodes.filter((n) => hasDeadline(n.state) && n.at);
+  const succeeded = detail.nodes.filter((n) => n.state === "SUCCEEDED").length;
   return (
-    <Card className="p-4">
+    <Card className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-ink-muted">Commande</p>
-          <h2 className="text-xl font-semibold tracking-tight">{detail.order.id}</h2>
-          <p className="mt-0.5 font-mono text-[11px] text-ink-muted">{detail.id}</p>
+          <p className="text-xs font-medium tracking-wide text-ink-muted uppercase">Commande</p>
+          <h2 className="mt-0.5 text-2xl font-semibold tracking-tight">{detail.order.id}</h2>
+          <p className="mt-1 truncate font-mono text-[11px] text-ink-muted">{detail.id}</p>
         </div>
         <Badge tone={INSTANCE_STATUSES[detail.status]} className="text-sm" />
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Statut de la commande" value={<span className="font-mono text-sm">{detail.order.status}</span>} />
-        <Stat label="Démarrée" value={formatDateTime(detail.startedAt)} />
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat icon={<Tag className="size-4" />} label="Statut de la commande" value={<span className="font-mono text-[13px]">{detail.order.status}</span>} />
+        <Stat icon={<CalendarClock className="size-4" />} label="Démarrée" value={formatDateTime(detail.startedAt)} />
         <Stat
+          icon={<GaugeCircle className="size-4" />}
           label="Progression"
-          value={`${detail.nodes.filter((n) => n.state === "SUCCEEDED").length} / ${detail.nodes.length} nœuds réussis`}
+          value={`${succeeded} / ${detail.nodes.length} nœuds réussis`}
+          footer={
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-peach" role="progressbar" aria-valuenow={succeeded} aria-valuemax={detail.nodes.length}>
+              <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${(succeeded / Math.max(1, detail.nodes.length)) * 100}%` }} />
+            </div>
+          }
         />
         <Stat
+          icon={<Clock className="size-4" />}
           label="Prochaine échéance"
           value={
             deadlines[0]?.at ? (
-              <span className="flex items-center gap-1">
-                <Clock className="size-3.5" /> {deadlines[0].id} · <Countdown deadline={deadlines[0].at} />
+              <span>
+                {deadlines[0].id} · <Countdown deadline={deadlines[0].at} />
               </span>
             ) : (
               "—"
@@ -106,11 +113,16 @@ function InstanceHeader({ detail }: { detail: InstanceDetail }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: ReactNode }) {
+/** KPI tile. */
+function Stat({ icon, label, value, footer }: { icon: ReactNode; label: string; value: ReactNode; footer?: ReactNode }) {
   return (
-    <div className="rounded-lg bg-surface-muted px-3 py-2">
-      <p className="text-[11px] text-ink-muted">{label}</p>
-      <div className="mt-0.5 truncate text-sm font-medium">{value}</div>
+    <div className="rounded-xl border border-line bg-cream px-4 py-3">
+      <div className="flex items-center gap-2 text-xs text-ink-muted">
+        <span className="flex size-6 items-center justify-center rounded-md bg-peach text-accent">{icon}</span>
+        {label}
+      </div>
+      <div className="mt-2 truncate text-sm font-semibold text-ink">{value}</div>
+      {footer}
     </div>
   );
 }
@@ -146,7 +158,7 @@ function NodePanel({ definition, run, onClose }: { definition: NodeDefinition; r
           ...(definition.condition ? ([["Condition", <code key="c" className="text-xs">{definition.condition}</code>]] as [string, ReactNode][]) : []),
           ["Compensation", definition.compensation ?? "aucune"],
           ...(run.reason ? ([["Raison", run.reason]] as [string, ReactNode][]) : []),
-          ...(run.lastError ? ([["Dernière erreur", <span key="e" className="text-red-600 dark:text-red-400">{run.lastError}</span>]] as [string, ReactNode][]) : []),
+          ...(run.lastError ? ([["Dernière erreur", <span key="e" className="text-danger">{run.lastError}</span>]] as [string, ReactNode][]) : []),
           ["Entrées envoyées", json(run.inputs)],
           ["Sorties reçues", json(run.outputs)],
         ]}
@@ -158,7 +170,7 @@ function NodePanel({ definition, run, onClose }: { definition: NodeDefinition; r
 function Legend() {
   const shown = ["NOT_STARTED", "CALLING", "AWAITING_CALLBACK", "WAITING_RETRY", "SUCCEEDED", "SKIPPED", "FAILED", "COMPENSATING", "COMPENSATED", "COMPENSATION_FAILED"] as const;
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-line px-4 py-2 text-[11px] text-ink-muted">
+    <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-line bg-cream px-5 py-2.5 text-[11px] text-ink-muted">
       {shown.map((code) => (
         <span key={code} className="flex items-center gap-1">
           <span className="size-2 rounded-full" style={{ background: NODE_STATES[code].dot }} />
@@ -173,10 +185,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   return (
     <button
       onClick={onClick}
-      className={clsx(
-        "-mb-px cursor-pointer border-b-2 px-3 py-2 text-sm transition",
-        active ? "border-accent font-medium text-ink" : "border-transparent text-ink-muted hover:text-ink",
-      )}
+      className={tabClass(active)}
     >
       {children}
     </button>
@@ -184,9 +193,9 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
 }
 
 const TIMELINE_ICONS = {
-  success: <CheckCircle2 className="size-4 text-emerald-500" />,
-  danger: <AlertTriangle className="size-4 text-red-500" />,
-  warning: <Clock className="size-4 text-amber-500" />,
+  success: <CheckCircle2 className="size-4 text-success" />,
+  danger: <AlertTriangle className="size-4 text-danger" />,
+  warning: <Clock className="size-4 text-accent" />,
   neutral: <CircleDot className="size-4 text-ink-muted/70" />,
 };
 
@@ -194,12 +203,12 @@ function Timeline({ entries }: { entries: JournalEntry[] }) {
   return (
     <ol className="max-h-[360px] space-y-0 overflow-y-auto">
       {[...entries].reverse().map((entry, index) => (
-        <li key={`${entry.at}-${index}`} className="grid grid-cols-[16px_72px_1fr] items-start gap-x-3 border-b border-line/60 py-2 text-sm last:border-b-0">
+        <li key={`${entry.at}-${index}`} className="grid grid-cols-[16px_64px_1fr] items-start gap-x-3 border-b border-line py-2.5 text-sm last:border-b-0">
           <span className="pt-0.5">{TIMELINE_ICONS[JOURNAL_TONES[entry.kind] ?? "neutral"]}</span>
           <span className="font-mono text-xs leading-5 text-ink-muted">{formatTime(entry.at)}</span>
           <span className="min-w-0">
             <span className="font-medium">{JOURNAL_LABELS[entry.kind] ?? entry.kind}</span>
-            {entry.node && <span className="ml-1.5 rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[11px]">{entry.node}</span>}
+            {entry.node && <span className="ml-1.5 rounded-md border border-line bg-cream px-1.5 py-0.5 font-mono text-[11px]">{entry.node}</span>}
             {entry.detail && <span className="block truncate text-xs text-ink-muted">{entry.detail}</span>}
           </span>
         </li>

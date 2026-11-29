@@ -8,7 +8,7 @@ export function Palette({ catalogue, onAdd }: { catalogue: CanonicalNode[]; onAd
   const partners = [...new Set(catalogue.map((c) => c.partner))].sort();
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-line px-3 py-2.5">
+      <div className="border-b border-line px-4 py-3.5">
         <h3 className="text-sm font-semibold">Palette</h3>
         <p className="text-xs text-ink-muted">Nœuds canoniques du catalogue</p>
       </div>
@@ -28,7 +28,7 @@ export function Palette({ catalogue, onAdd }: { catalogue: CanonicalNode[]; onAd
                       event.dataTransfer.effectAllowed = "copy";
                     }}
                     data-testid={`palette-${canonical.code}`}
-                    className="group flex cursor-grab items-start gap-1.5 rounded-lg border border-line bg-surface p-2 text-left transition hover:border-accent active:cursor-grabbing"
+                    className="group flex cursor-grab items-start gap-1.5 rounded-lg border border-line bg-surface p-2.5 text-left shadow-sm transition-colors hover:border-apricot hover:bg-cream active:cursor-grabbing active:bg-peach"
                     title="Glisser sur le canevas"
                   >
                     <GripVertical className="mt-0.5 size-3.5 shrink-0 text-ink-muted/60" />
@@ -48,7 +48,7 @@ export function Palette({ catalogue, onAdd }: { catalogue: CanonicalNode[]; onAd
                     </div>
                     <button
                       onClick={() => onAdd(canonical)}
-                      className="cursor-pointer rounded p-0.5 text-ink-muted opacity-0 transition group-hover:opacity-100 hover:bg-surface-muted hover:text-ink"
+                      className="cursor-pointer rounded-md p-0.5 text-ink-muted transition hover:bg-peach hover:text-accent xl:opacity-0 xl:group-hover:opacity-100"
                       aria-label={`Ajouter ${canonical.operation}`}
                     >
                       <Plus className="size-4" />

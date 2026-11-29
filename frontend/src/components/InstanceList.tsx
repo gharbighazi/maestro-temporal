@@ -5,7 +5,7 @@ import { useInstances } from "../api/queries";
 import type { InstanceStatus } from "../api/types";
 import { INSTANCE_STATUSES, isFinal } from "../domain/states";
 import { formatDateTime } from "../domain/time";
-import { Badge, Card, CardHeader, Countdown, EmptyState, inputClass } from "./ui/primitives";
+import { Badge, Card, CardHeader, chipClass, Countdown, EmptyState, inputClass, selectableRowClass } from "./ui/primitives";
 
 export function InstanceList({ selectedId, onSelect }: { selectedId: string | null; onSelect: (id: string) => void }) {
   const instances = useInstances();
@@ -55,10 +55,7 @@ export function InstanceList({ selectedId, onSelect }: { selectedId: string | nu
           <li key={i.id}>
             <button
               onClick={() => onSelect(i.id)}
-              className={clsx(
-                "flex w-full cursor-pointer flex-col gap-1 px-4 py-2.5 text-left transition hover:bg-surface-muted",
-                i.id === selectedId && "bg-accent/8 shadow-[inset_3px_0_0_var(--accent)]",
-              )}
+              className={clsx("flex flex-col gap-1 px-5 py-3", selectableRowClass(i.id === selectedId))}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate font-semibold">{i.orderId}</span>
@@ -88,10 +85,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
   return (
     <button
       onClick={onClick}
-      className={clsx(
-        "cursor-pointer rounded-full border px-2.5 py-0.5 text-xs transition",
-        active ? "border-accent bg-accent text-white" : "border-line text-ink-muted hover:bg-surface-muted",
-      )}
+      className={chipClass(active)}
     >
       {children}
     </button>

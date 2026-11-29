@@ -65,7 +65,7 @@ export function StartOrderForm({ onStarted }: { onStarted: (instanceId: string) 
             spellCheck={false}
           />
         </Field>
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p className="text-sm text-danger">{error}</p>}
         <Button type="submit" variant="primary" className="w-full" disabled={start.isPending || !selected}>
           <Play className="size-4" /> Démarrer le workflow
         </Button>

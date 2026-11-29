@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { AlertTriangle, Check, CheckCircle2, Copy, Download, Loader2, ServerCrash, XCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
-import { Button } from "../components/ui/primitives";
+import { Button, tabClass } from "../components/ui/primitives";
 import { highlight } from "./highlight";
 import type { Issue } from "./validation";
 
@@ -50,10 +50,7 @@ export function CodePreview({ yaml, json, fileName }: { yaml: string; json: stri
               role="tab"
               aria-selected={format === f}
               onClick={() => setFormat(f)}
-              className={clsx(
-                "-mb-px cursor-pointer border-b-2 px-3 py-1.5 text-sm transition",
-                format === f ? "border-accent font-medium" : "border-transparent text-ink-muted hover:text-ink",
-              )}
+              className={tabClass(format === f)}
             >
               {f.toUpperCase()}
             </button>
@@ -61,10 +58,10 @@ export function CodePreview({ yaml, json, fileName }: { yaml: string; json: stri
         </div>
         <div className="flex gap-1 pb-1.5">
           <Button size="sm" variant="ghost" onClick={copy}>
-            {copied ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />} {copied ? "Copié" : "Copier"}
+            {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />} {copied ? "Copié" : "Copier"}
           </Button>
           <Button size="sm" variant="ghost" onClick={download}>
-            <Download className="size-3.5" /> {fileName}.{format}
+            <Download className="size-3.5" /> <span className="hidden sm:inline">{fileName}.{format}</span><span className="sm:hidden">Télécharger</span>
           </Button>
         </div>
       </div>
@@ -89,13 +86,13 @@ export function ValidationPanel({ issues, yaml, onSelectNode }: { issues: Issue[
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-line px-4 py-2.5">
+      <div className="border-b border-line px-5 py-3.5">
         <h3 className="text-sm font-semibold">Validation</h3>
       </div>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
         {issues.length > 0 ? (
           <div>
-            <p className="mb-2 flex items-center gap-1.5 font-medium text-red-700 dark:text-red-300">
+            <p className="mb-2 flex items-center gap-1.5 font-medium text-danger">
               <XCircle className="size-4" /> {issues.length} problème{issues.length > 1 ? "s" : ""} à corriger
             </p>
             <ul className="space-y-1">
@@ -113,7 +110,7 @@ export function ValidationPanel({ issues, yaml, onSelectNode }: { issues: Issue[
             </ul>
           </div>
         ) : verdict.isError ? (
-          <p className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+          <p className="flex items-center gap-1.5 text-accent">
             <ServerCrash className="size-4" /> Moteur injoignable : {(verdict.error as Error).message}
           </p>
         ) : !verdict.data || pending ? (
@@ -122,7 +119,7 @@ export function ValidationPanel({ issues, yaml, onSelectNode }: { issues: Issue[
           </p>
         ) : verdict.data.valid ? (
           <div className="space-y-2">
-            <p className="flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-300" data-testid="engine-verdict">
+            <p className="flex items-center gap-1.5 font-medium text-success" data-testid="engine-verdict">
               <CheckCircle2 className="size-4" /> Le moteur accepte ce workflow
             </p>
             <p className="text-xs text-ink-muted">
@@ -130,14 +127,14 @@ export function ValidationPanel({ issues, yaml, onSelectNode }: { issues: Issue[
               <code className="font-mono">workflows/</code>.
             </p>
             {verdict.data.warnings.map((warning) => (
-              <p key={warning} className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+              <p key={warning} className="flex items-start gap-1.5 text-xs text-accent">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> {warning}
               </p>
             ))}
           </div>
         ) : (
           <div className="space-y-1.5">
-            <p className="flex items-center gap-1.5 font-medium text-red-700 dark:text-red-300" data-testid="engine-verdict">
+            <p className="flex items-center gap-1.5 font-medium text-danger" data-testid="engine-verdict">
               <XCircle className="size-4" /> Le moteur refuse ce workflow
             </p>
             {verdict.data.errors.map((error) => (

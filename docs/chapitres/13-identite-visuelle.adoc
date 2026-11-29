@@ -1,0 +1,62 @@
+[[identite]]
+= Identité visuelle « Orange pastel »
+
+== Palette
+
+[cols="1,1,3", options="header"]
+|===
+| Rôle | Couleur | Usage
+
+| Primaire | `#EB8956` orange doux | Boutons principaux, actions importantes, barres de progression
+| Secondaire | `#F4A978` orange pastel | Survol des boutons principaux, attente et nouvelles tentatives
+| Accentuation | `#C96C43` terracotta | États actifs (onglet, ligne sélectionnée, focus), icônes d'accent, liens actifs du graphe
+| Pastel clair | `#F8C9A8` abricot | Bordures d'accent, anneaux de focus, badges secondaires
+| Fond secondaire | `#FCE8D8` pêche pastel | Zones sélectionnées, navigation active, pistes de progression
+| Fond principal | `#FFF8F2` blanc crème | Fond général, fonds discrets (tuiles KPI, code)
+| Texte principal | `#3F3530` brun profond | Textes et titres
+| Bordures | `#F1E5DA` beige clair | Bordures fines des cartes, champs et séparateurs
+| Texte secondaire | `#88766B` | Libellés, descriptions, métadonnées
+|===
+
+Les cartes sont blanches, avec une bordure beige, une ombre très légère et des coins arrondis de 12 px (8 px pour les champs et les boutons). La police est *Inter*, embarquée dans l'application.
+
+== Statuts du moteur
+
+Les tons de la marque décrivent l'avancement : orange quand le moteur travaille, abricot et pêche quand il attend, terracotta quand il compense, beige quand le nœud n'est pas démarré ou est ignoré.
+
+*Deux teintes s'ajoutent à la palette*, volontairement désaturées : un *vert sauge* (`#4E7D5B`) pour le succès et un *rouge brique* (`#B0493B`) pour l'échec. Sans elles, une commande réussie et une commande en échec seraient indiscernables d'un coup d'œil, ce qui est le premier besoin d'un écran de suivi. Elles ne servent qu'aux statuts.
+
+== Accessibilité
+
+Contrastes mesurés selon la norme WCAG :
+
+[cols="2,1,3", options="header"]
+|===
+| Association | Contraste | Choix
+
+| Brun `#3F3530` sur crème | 11,3 | Texte courant
+| Brun `#3F3530` sur orange `#EB8956` | 4,7 | Texte des boutons principaux (conforme AA)
+| Blanc sur orange `#EB8956` | 2,5 | *Écarté* : illisible pour une partie des utilisateurs
+| Terracotta `#C96C43` sur blanc | 3,7 | Accents, icônes et textes en gras uniquement
+| Texte secondaire `#88766B` sur blanc | 4,3 | Informations secondaires seulement, juste sous le seuil AA de 4,5 : tout texte important reste en brun
+| Vert sauge / rouge brique sur blanc | 4,8 / 5,4 | Statuts ; dans les badges, le texte reste brun et la pastille porte la couleur
+|===
+
+Le focus clavier est toujours visible (contour terracotta).
+
+== Responsive
+
+* *Bureau* : panneaux côte à côte (liste et détail, palette / canevas / inspecteur).
+* *Tablette et mobile* : les panneaux s'empilent ; la palette de l'éditeur reste disponible, avec un bouton « + » pour ajouter un nœud sur écran tactile.
+* *Mobile* : la navigation devient une barre d'onglets à quatre colonnes.
+
+.Tablette et mobile
+image::identite-tablette.png[Tablette, width=48%]
+image::identite-mobile.png[Mobile, width=30%]
+
+== Mise en œuvre
+
+* *Une seule source* : les couleurs, les ombres et la police sont des jetons (`frontend/src/index.css`). Les composants n'utilisent que ces noms (`bg-primary`, `text-ink`, `border-line`…), jamais une couleur en dur.
+* *Styles partagés* : boutons, champs, onglets, puces de filtre, lignes sélectionnables et bandeaux de message sont définis une fois (`frontend/src/components/ui/primitives.tsx`).
+* *Teintes des statuts* : regroupées dans `frontend/src/domain/states.ts`.
+* *Thème sombre* : le thème suit désormais uniquement la palette claire. Pour le réintroduire, il suffira de redéfinir les mêmes jetons pour le mode sombre.

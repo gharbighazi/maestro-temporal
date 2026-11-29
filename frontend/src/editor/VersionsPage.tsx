@@ -4,16 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError } from "../api/client";
 import { useHistories, useVersion, useVersionActions } from "../api/queries";
 import type { VersionSummary, WorkflowHistory } from "../api/types";
-import { Badge, Button, Card, CardHeader, EmptyState, inputClass } from "../components/ui/primitives";
+import { Badge, Button, Card, CardHeader, EmptyState, inputClass, selectableRowClass } from "../components/ui/primitives";
 import type { Tone } from "../domain/states";
 import { formatDateTime } from "../domain/time";
 import { diffLines, diffStats } from "./diff";
 import { fromDefinition, toYaml } from "./draft";
 import { PublishDialog } from "./PublishDialog";
 
-const CURRENT: Tone = { label: "En service", className: "bg-emerald-50 border-emerald-300 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-700 dark:text-emerald-100", dot: "#10b981" };
-const PUBLISHED: Tone = { label: "Publiée", className: "bg-surface-muted border-line text-ink-muted", dot: "#9aa4b2" };
-const DRAFT: Tone = { label: "Brouillon", className: "bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-950/40 dark:border-amber-700 dark:text-amber-100", dot: "#f59e0b" };
+const CURRENT: Tone = { label: "En service", className: "bg-success-soft border-success/40 text-ink", dot: "var(--success)" };
+const PUBLISHED: Tone = { label: "Publiée", className: "bg-surface border-line text-ink-muted", dot: "var(--ink-muted)" };
+const DRAFT: Tone = { label: "Brouillon", className: "bg-peach border-apricot text-ink", dot: "var(--primary)" };
 
 const toneOf = (v: VersionSummary) => (v.current ? CURRENT : v.status === "PUBLISHED" ? PUBLISHED : DRAFT);
 
@@ -25,7 +25,7 @@ export function VersionsPage({ onOpenInEditor }: { onOpenInEditor: (code: string
 
   return (
     <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-      <Card className="self-start">
+      <Card className="self-start overflow-hidden">
         <CardHeader title="Workflows" subtitle="Fichiers du dépôt et versions créées avec l'éditeur" />
         <ul className="divide-y divide-line">
           {histories.data?.map((h) => {
@@ -35,10 +35,7 @@ export function VersionsPage({ onOpenInEditor }: { onOpenInEditor: (code: string
               <li key={h.code}>
                 <button
                   onClick={() => setSelectedCode(h.code)}
-                  className={clsx(
-                    "w-full cursor-pointer px-4 py-2.5 text-left transition hover:bg-surface-muted",
-                    h.code === history?.code && "bg-accent/8 shadow-[inset_3px_0_0_var(--accent)]",
-                  )}
+                  className={clsx("px-5 py-3", selectableRowClass(h.code === history?.code))}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate font-mono text-sm font-semibold">{h.code}</span>
@@ -88,7 +85,7 @@ function HistoryView({ history, onOpenInEditor }: { history: WorkflowHistory; on
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader
           title={<span className="font-mono">{history.code}</span>}
           subtitle={history.current !== null ? `v${history.current} en service · prochaine version : v${history.nextVersion}` : "Aucune version en service"}
@@ -98,12 +95,12 @@ function HistoryView({ history, onOpenInEditor }: { history: WorkflowHistory; on
             </Button>
           }
         />
-        {error && <p className="border-b border-line bg-red-50 px-4 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
+        {error && <p className="border-b border-danger/20 bg-danger-soft px-5 py-2.5 text-sm text-ink">{error}</p>}
         <ol className="divide-y divide-line">
           {versions.map((v) => {
             const canPublish = v.status === "DRAFT" && (history.current === null || v.version > history.current);
             return (
-              <li key={v.version} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3" data-testid={`version-${v.version}`}>
+              <li key={v.version} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4 transition-colors hover:bg-cream" data-testid={`version-${v.version}`}>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">v{v.version}</span>
@@ -207,8 +204,8 @@ function ComparePanel({
 
   return (
     <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-        <GitCompare className="size-4 text-ink-muted" />
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
+        <GitCompare className="size-4 text-accent" />
         <h3 className="text-sm font-semibold">Comparer</h3>
         {choose(base, (v) => onChange({ base: v, target }))}
         <span className="text-xs text-ink-muted">→</span>
@@ -218,18 +215,18 @@ function ComparePanel({
           texte source brut (commentaires inclus)
         </label>
         <span className="ml-auto text-xs">
-          <span className="text-emerald-600 dark:text-emerald-400">+{stats.added}</span>{" "}
-          <span className="text-red-600 dark:text-red-400">−{stats.removed}</span>
+          <span className="text-success">+{stats.added}</span>{" "}
+          <span className="text-danger">−{stats.removed}</span>
         </span>
       </div>
-      <pre className="max-h-[520px] overflow-auto bg-surface-muted py-2 font-mono text-xs leading-5" data-testid="diff">
+      <pre className="max-h-[520px] overflow-auto bg-cream py-2 font-mono text-xs leading-5" data-testid="diff">
         {lines.map((line, index) => (
           <div
             key={index}
             className={clsx(
               "flex px-3",
-              line.kind === "added" && "bg-emerald-100/70 dark:bg-emerald-950/50",
-              line.kind === "removed" && "bg-red-100/70 dark:bg-red-950/50",
+              line.kind === "added" && "bg-success-soft",
+              line.kind === "removed" && "bg-danger-soft",
             )}
           >
             <span className="w-8 shrink-0 select-none text-right text-ink-muted/50">{line.oldNumber ?? ""}</span>

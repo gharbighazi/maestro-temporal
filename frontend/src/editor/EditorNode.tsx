@@ -16,9 +16,9 @@ export function EditorNode({ data, selected }: NodeProps<EditorNodeType>) {
       data-testid={`editor-node-${node.id}`}
       style={{ width: NODE_WIDTH, height: NODE_HEIGHT }}
       className={clsx(
-        "flex flex-col justify-between rounded-xl border-2 bg-surface px-3 py-2.5 shadow-sm transition",
-        issues > 0 ? "border-red-400 dark:border-red-600" : "border-line",
-        selected && "ring-4 ring-accent/30 border-accent",
+        "flex flex-col justify-between rounded-xl border-2 bg-surface px-3 py-2.5 shadow-card transition-colors",
+        issues > 0 ? "border-danger/60" : "border-line hover:border-apricot",
+        selected && "border-accent ring-4 ring-apricot/45",
       )}
     >
       <Handle type="target" position={Position.Left} className="!size-3 !border-2 !border-surface !bg-ink-muted" />
@@ -28,7 +28,7 @@ export function EditorNode({ data, selected }: NodeProps<EditorNodeType>) {
           <div className="truncate font-mono text-[11px] text-ink-muted">{node.canonical}</div>
         </div>
         {issues > 0 && (
-          <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-red-100 px-1.5 text-[11px] font-semibold text-red-700 dark:bg-red-950 dark:text-red-300">
+          <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-danger-soft px-1.5 text-[11px] font-semibold text-danger">
             <AlertCircle className="size-3" /> {issues}
           </span>
         )}
@@ -50,7 +50,7 @@ export function EditorNode({ data, selected }: NodeProps<EditorNodeType>) {
         )}
         <span className="ml-auto">{node.outcomes.length} résultat{node.outcomes.length > 1 ? "s" : ""}</span>
       </div>
-      <Handle type="source" position={Position.Right} className="!size-3 !border-2 !border-surface !bg-accent" />
+      <Handle type="source" position={Position.Right} className="!size-3 !border-2 !border-surface !bg-primary" />
     </div>
   );
 }

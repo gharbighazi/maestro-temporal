@@ -82,9 +82,6 @@ image::visualisation-parallele.png[Instance en cours, avec branches parallèles,
 .Exemple 1 en échec : uber a refusé la réservation, l'étude financière de student a été annulée (compensée)
 image::visualisation-compensation.png[Instance échouée et compensée, width=100%]
 
-.Thème sombre, suivant le réglage du système : la même instance, terminée
-image::visualisation-sombre.png[Thème sombre, width=100%]
-
 .Simulateurs : comportement de chaque opération de partenaire et rappels asynchrones à envoyer à la main
 image::visualisation-simulateurs.png[Simulateurs, width=100%]
 
@@ -102,8 +99,8 @@ Voir <<adr-0003>> pour la justification.
 | Données à jour sans rechargement
 | *Server-Sent Events* (`GET /api/events`) : à chaque changement d'une instance, le serveur envoie son identifiant et l'écran invalide son cache *TanStack Query*, qui recharge ce qui est affiché. Une relecture toutes les 15 s sert de filet de sécurité si le flux est coupé.
 
-| Interface moderne et cohérente, clair et sombre
-| *Tailwind CSS 4* avec des jetons de design (couleurs, police) définis à un seul endroit (`frontend/src/index.css`), composants écrits dans le style shadcn/ui, icônes *Lucide*.
+| Interface moderne et cohérente
+| *Tailwind CSS 4* avec des jetons de design (couleurs, police, ombres) définis à un seul endroit (`frontend/src/index.css`), identité « Orange pastel » (voir <<identite>>), icônes *Lucide*.
 
 | Code sûr et maintenable
 | *TypeScript* strict ; les types de l'API reflètent les DTO du backend (`frontend/src/api/types.ts`). Tests *Vitest* et *Testing Library*.

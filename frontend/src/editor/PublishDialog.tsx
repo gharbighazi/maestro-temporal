@@ -22,11 +22,11 @@ export function PublishDialog({
 }) {
   const [comment, setComment] = useState(initialComment);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Déployer">
-      <div className="w-full max-w-md rounded-xl border border-line bg-surface p-5 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/25 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Déployer">
+      <div className="w-full max-w-md rounded-t-2xl border border-line bg-surface p-6 shadow-pop sm:rounded-2xl">
         <div className="mb-3 flex items-start justify-between">
           <h2 className="flex items-center gap-2 font-semibold">
-            <Rocket className="size-4 text-accent" /> Déployer {code} v{version}
+            <span className="flex size-8 items-center justify-center rounded-lg bg-peach text-accent"><Rocket className="size-4" /></span> Déployer {code} v{version}
           </h2>
           <Button size="sm" variant="ghost" onClick={onCancel} aria-label="Fermer">
             <X className="size-4" />

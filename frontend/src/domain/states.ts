@@ -8,29 +8,45 @@ export interface Tone {
   dot: string;
 }
 
+/*
+ * Every colour comes from the design tokens (index.css). Brand tones carry the progress of the engine
+ * (orange = working, apricot = waiting, terracotta = compensating); only success and failure use the
+ * two semantic tones, so that they are recognised at a glance.
+ */
+const tone = (label: string, className: string, dot: string): Tone => ({ label, className, dot });
+
+const NEUTRAL = "bg-surface border-line text-ink-muted";
+const NEUTRAL_DASHED = "bg-cream border-line border-dashed text-ink-muted";
+const WORKING = "bg-surface border-primary text-ink";
+const WAITING = "bg-peach border-apricot text-ink";
+const RETRYING = "bg-cream border-secondary border-dashed text-ink";
+const COMPENSATING = "bg-peach border-accent text-ink";
+const SUCCESS = "bg-success-soft border-success/40 text-ink";
+const DANGER = "bg-danger-soft border-danger/45 text-ink";
+
 export const NODE_STATES: Record<NodeStateCode, Tone> = {
-  NOT_STARTED: { label: "Non démarré", className: "bg-surface-muted border-line text-ink-muted", dot: "#9aa4b2" },
-  CALLING: { label: "Appel en cours", className: "bg-blue-50 border-blue-300 text-blue-950 dark:bg-blue-950/40 dark:border-blue-700 dark:text-blue-100", dot: "#3b82f6" },
-  WAITING_RETRY: { label: "Nouvelle tentative prévue", className: "bg-orange-50 border-orange-300 text-orange-950 dark:bg-orange-950/40 dark:border-orange-700 dark:text-orange-100", dot: "#f97316" },
-  AWAITING_CALLBACK: { label: "En attente de réponse", className: "bg-amber-50 border-amber-300 text-amber-950 dark:bg-amber-950/40 dark:border-amber-700 dark:text-amber-100", dot: "#f59e0b" },
-  SUCCEEDED: { label: "Succès", className: "bg-emerald-50 border-emerald-300 text-emerald-950 dark:bg-emerald-950/40 dark:border-emerald-700 dark:text-emerald-100", dot: "#10b981" },
-  SKIPPED: { label: "Ignoré", className: "bg-surface-muted border-line border-dashed text-ink-muted", dot: "#cbd2dc" },
-  FAILED: { label: "Échec", className: "bg-red-50 border-red-400 text-red-950 dark:bg-red-950/40 dark:border-red-600 dark:text-red-100", dot: "#ef4444" },
-  ABANDONED: { label: "Abandonné", className: "bg-surface-muted border-line border-dashed text-ink-muted", dot: "#9aa4b2" },
-  COMPENSATING: { label: "Compensation en cours", className: "bg-orange-50 border-orange-300 text-orange-950 dark:bg-orange-950/40 dark:border-orange-700 dark:text-orange-100", dot: "#fb923c" },
-  WAITING_COMPENSATION_RETRY: { label: "Compensation : nouvelle tentative", className: "bg-orange-50 border-orange-300 text-orange-950 dark:bg-orange-950/40 dark:border-orange-700 dark:text-orange-100", dot: "#fb923c" },
-  COMPENSATED: { label: "Compensé", className: "bg-violet-50 border-violet-300 text-violet-950 dark:bg-violet-950/40 dark:border-violet-700 dark:text-violet-100", dot: "#8b5cf6" },
-  COMPENSATION_FAILED: { label: "Compensation en échec", className: "bg-rose-100 border-rose-500 text-rose-950 dark:bg-rose-950/60 dark:border-rose-500 dark:text-rose-100", dot: "#e11d48" },
+  NOT_STARTED: tone("Non démarré", NEUTRAL, "var(--ink-muted)"),
+  CALLING: tone("Appel en cours", WORKING, "var(--primary)"),
+  WAITING_RETRY: tone("Nouvelle tentative prévue", RETRYING, "var(--secondary)"),
+  AWAITING_CALLBACK: tone("En attente de réponse", WAITING, "var(--secondary)"),
+  SUCCEEDED: tone("Succès", SUCCESS, "var(--success)"),
+  SKIPPED: tone("Ignoré", NEUTRAL_DASHED, "var(--line)"),
+  FAILED: tone("Échec", DANGER, "var(--danger)"),
+  ABANDONED: tone("Abandonné", NEUTRAL_DASHED, "var(--ink-muted)"),
+  COMPENSATING: tone("Compensation en cours", COMPENSATING, "var(--accent)"),
+  WAITING_COMPENSATION_RETRY: tone("Compensation : nouvelle tentative", `${COMPENSATING} border-dashed`, "var(--accent)"),
+  COMPENSATED: tone("Compensé", "bg-cream border-apricot text-ink", "var(--accent)"),
+  COMPENSATION_FAILED: tone("Compensation en échec", `${DANGER} border-danger`, "var(--danger)"),
 };
 
 export const INSTANCE_STATUSES: Record<InstanceStatus, Tone> = {
-  RUNNING: { label: "En cours", className: NODE_STATES.CALLING.className, dot: NODE_STATES.CALLING.dot },
-  STOPPING: { label: "Arrêt en cours", className: NODE_STATES.AWAITING_CALLBACK.className, dot: NODE_STATES.AWAITING_CALLBACK.dot },
-  COMPENSATING: { label: "Compensation en cours", className: NODE_STATES.COMPENSATING.className, dot: NODE_STATES.COMPENSATING.dot },
-  COMPLETED: { label: "Terminée", className: NODE_STATES.SUCCEEDED.className, dot: NODE_STATES.SUCCEEDED.dot },
-  STOPPED: { label: "Arrêtée", className: NODE_STATES.SKIPPED.className, dot: "#9aa4b2" },
-  FAILED: { label: "Échouée (compensée)", className: NODE_STATES.FAILED.className, dot: NODE_STATES.FAILED.dot },
-  IN_ANOMALY: { label: "En anomalie", className: NODE_STATES.COMPENSATION_FAILED.className, dot: NODE_STATES.COMPENSATION_FAILED.dot },
+  RUNNING: tone("En cours", WAITING, "var(--primary)"),
+  STOPPING: tone("Arrêt en cours", WAITING, "var(--secondary)"),
+  COMPENSATING: tone("Compensation en cours", COMPENSATING, "var(--accent)"),
+  COMPLETED: tone("Terminée", SUCCESS, "var(--success)"),
+  STOPPED: tone("Arrêtée", NEUTRAL, "var(--ink-muted)"),
+  FAILED: tone("Échouée (compensée)", DANGER, "var(--danger)"),
+  IN_ANOMALY: tone("En anomalie", `${DANGER} border-danger`, "var(--danger)"),
 };
 
 export const isFinal = (status: InstanceStatus): boolean =>

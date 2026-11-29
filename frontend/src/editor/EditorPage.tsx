@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import { useCatalogue, useHistories, useVersionActions } from "../api/queries";
 import type { CanonicalNode } from "../api/types";
-import { Button, Card, inputClass } from "../components/ui/primitives";
+import { Button, Card, inputClass, noticeClass } from "../components/ui/primitives";
 import { layoutGraph } from "../domain/layout";
 import { emptyDraft, fromDefinition, newNode, toJson, toYaml, type DraftWorkflow } from "./draft";
 import { EditorCanvas } from "./EditorCanvas";
@@ -147,7 +147,7 @@ function Editor({ openRequest }: { openRequest: OpenRequest | null }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card className="flex flex-wrap items-center gap-2 px-3 py-2">
+      <Card className="flex flex-wrap items-center gap-2 px-3 py-2.5">
         <Button
           size="sm"
           onClick={() => {
@@ -217,11 +217,7 @@ function Editor({ openRequest }: { openRequest: OpenRequest | null }) {
       {notice && (
         <div
           role="status"
-          className={
-            notice.kind === "success"
-              ? "rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
-              : "rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-100"
-          }
+          className={noticeClass(notice.kind)}
         >
           {notice.text}
           {notice.details?.map((d) => (
@@ -243,14 +239,14 @@ function Editor({ openRequest }: { openRequest: OpenRequest | null }) {
         />
       )}
 
-      <div className="grid h-[600px] gap-4 xl:grid-cols-[230px_minmax(0,1fr)_360px]">
-        <Card className="hidden overflow-hidden xl:block">
+      <div className="grid gap-4 xl:h-[620px] xl:grid-cols-[240px_minmax(0,1fr)_360px]">
+        <Card className="h-60 overflow-hidden xl:h-auto">
           <Palette catalogue={canonicals} onAdd={addAtFreeSpot} />
         </Card>
-        <Card className="overflow-hidden">
+        <Card className="h-[480px] overflow-hidden xl:h-auto">
           <EditorCanvas draft={draft} catalogue={canonicals} issues={issues} selectedId={selectedId} onSelect={setSelectedId} update={update} />
         </Card>
-        <Card className="overflow-hidden">
+        <Card className="max-h-[640px] overflow-hidden xl:max-h-none">
           <Inspector
             draft={draft}
             selected={selected}
@@ -262,8 +258,8 @@ function Editor({ openRequest }: { openRequest: OpenRequest | null }) {
         </Card>
       </div>
 
-      <div className="grid h-[460px] gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <Card className="overflow-hidden">
+      <div className="grid gap-4 xl:h-[460px] xl:grid-cols-[minmax(0,1fr)_400px]">
+        <Card className="h-[420px] overflow-hidden xl:h-auto">
           <CodePreview yaml={yaml} json={json} fileName={`${draft.code || "workflow"}-v${draft.version}`} />
         </Card>
         <Card className="overflow-hidden">
@@ -276,11 +272,11 @@ function Editor({ openRequest }: { openRequest: OpenRequest | null }) {
 
 function ServerState({ published, current, stored, unsaved }: { published: boolean; current: boolean; stored: boolean; unsaved: boolean }) {
   const [icon, text, className] = published
-    ? [<CheckCircle2 key="i" className="size-3.5" />, current ? "déployée, en service" : "publiée", "text-emerald-700 dark:text-emerald-300"]
+    ? [<CheckCircle2 key="i" className="size-3.5" />, current ? "déployée, en service" : "publiée", "text-success"]
     : stored && !unsaved
       ? [<CheckCircle2 key="i" className="size-3.5" />, "brouillon enregistré", "text-ink-muted"]
       : stored
-        ? [<CircleDashed key="i" className="size-3.5" />, "modifications non enregistrées", "text-amber-700 dark:text-amber-300"]
+        ? [<CircleDashed key="i" className="size-3.5" />, "modifications non enregistrées", "text-accent"]
         : [<CircleDashed key="i" className="size-3.5" />, "non enregistré", "text-ink-muted"];
   return (
     <span className={`flex items-center gap-1 text-xs ${className}`} data-testid="server-state">

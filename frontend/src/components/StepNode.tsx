@@ -22,7 +22,7 @@ export function StepNode({ data, selected }: NodeProps<StepNodeType>) {
       className={clsx(
         "flex flex-col justify-between rounded-xl border-2 px-3 py-2.5 shadow-sm transition",
         tone.className,
-        selected && "ring-4 ring-accent/30",
+        selected && "ring-4 ring-apricot/50",
         isActive(run.state) && "shadow-md",
       )}
     >

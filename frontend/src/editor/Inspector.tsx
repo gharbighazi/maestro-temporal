@@ -31,7 +31,7 @@ export function Inspector({
 }) {
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-line px-4 py-2.5">
+      <div className="border-b border-line px-5 py-3.5">
         <h3 className="text-sm font-semibold">{selected ? `Nœud ${selected.id}` : "Workflow"}</h3>
         <p className="text-xs text-ink-muted">{selected ? canonical?.code ?? selected.canonical : "Propriétés générales"}</p>
       </div>
@@ -42,7 +42,7 @@ export function Inspector({
           <WorkflowForm draft={draft} update={update} />
         )}
         {selected && issues.filter((i) => i.node === selected.id).length > 0 && (
-          <ul className="space-y-1 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+          <ul className="space-y-1 rounded-xl border border-danger/25 bg-danger-soft p-3 text-xs text-ink">
             {issues
               .filter((i) => i.node === selected.id)
               .map((issue, index) => (
@@ -175,7 +175,7 @@ function NodeForm({
               <span key={a} className="flex items-center gap-1 rounded-full border border-line px-2 py-0.5 font-mono text-xs">
                 {a}
                 <button
-                  className="cursor-pointer text-ink-muted hover:text-red-600"
+                  className="cursor-pointer text-ink-muted hover:text-danger"
                   onClick={() => patch({ after: node.after.filter((x) => x !== a) })}
                   aria-label={`Retirer le lien depuis ${a}`}
                 >

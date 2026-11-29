@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Activity, FlaskConical, History, ListTree, PencilRuler, Radio } from "lucide-react";
+import { Activity, FlaskConical, History, ListTree, PencilRuler } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useInstances, useLiveUpdates, usePending, type LiveStatus } from "./api/queries";
 import { InstanceList } from "./components/InstanceList";
@@ -32,18 +32,18 @@ export function App() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-10 border-b border-line bg-surface/80 backdrop-blur">
-        <div className="mx-auto flex max-w-[1600px] items-center gap-6 px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-accent text-white">
-              <Activity className="size-4.5" />
+      <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 md:px-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-ink shadow-sm">
+              <Activity className="size-5" strokeWidth={2.25} />
             </div>
             <div className="leading-tight">
-              <div className="text-sm font-semibold">Maestro</div>
-              <div className="text-[11px] text-ink-muted">Suivi des workflows</div>
+              <div className="text-[15px] font-semibold tracking-tight">Maestro</div>
+              <div className="text-[11px] text-ink-muted">Orchestration des workflows</div>
             </div>
           </div>
-          <nav className="flex gap-1">
+          <nav className="order-last grid w-full grid-cols-4 gap-1 sm:flex sm:w-auto sm:overflow-x-auto md:order-none" aria-label="Navigation principale">
             <NavButton active={page === "instances"} onClick={() => setPage("instances")} icon={<ListTree className="size-4" />}>
               Instances
             </NavButton>
@@ -56,7 +56,7 @@ export function App() {
             <NavButton active={page === "simulators"} onClick={() => setPage("simulators")} icon={<FlaskConical className="size-4" />}>
               Simulateurs
               {(pending.data?.length ?? 0) > 0 && (
-                <span className="ml-1 rounded-full bg-amber-500 px-1.5 text-[10px] font-semibold text-white">{pending.data?.length}</span>
+                <span className="absolute top-0.5 right-1 rounded-full bg-apricot px-1.5 text-[10px] font-semibold text-ink sm:static sm:ml-0.5">{pending.data?.length}</span>
               )}
             </NavButton>
           </nav>
@@ -64,10 +64,11 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1600px] flex-1 p-4">
+      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 md:px-6 md:py-6">
+        <PageTitle page={page} />
         {page === "instances" ? (
           <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
-            <div className="flex flex-col gap-4 lg:sticky lg:top-[68px] lg:h-[calc(100vh-84px)]">
+            <div className="flex flex-col gap-4 lg:sticky lg:top-[84px] lg:h-[calc(100vh-108px)]">
               <StartOrderForm onStarted={setChosenId} />
               <InstanceList selectedId={selectedId} onSelect={setChosenId} />
             </div>
@@ -89,14 +90,32 @@ function NavButton({ active, onClick, icon, children }: { active: boolean; onCli
   return (
     <button
       onClick={onClick}
+      aria-current={active ? "page" : undefined}
       className={clsx(
-        "flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition",
-        active ? "bg-surface-muted font-medium text-ink" : "text-ink-muted hover:text-ink",
+        "relative flex shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] transition-colors sm:flex-row sm:gap-2 sm:px-3 sm:py-2 sm:text-sm",
+        active ? "bg-peach font-semibold text-ink" : "text-ink-muted hover:bg-cream hover:text-ink",
       )}
     >
-      {icon}
+      <span className={active ? "text-accent" : undefined}>{icon}</span>
       {children}
     </button>
+  );
+}
+
+const PAGE_TITLES: Record<Page, [string, string]> = {
+  instances: ["Instances", "Suivez en temps réel l'avancement de chaque commande dans son workflow."],
+  editor: ["Éditeur de workflows", "Composez un workflow, vérifiez-le avec le moteur, puis déployez-le."],
+  versions: ["Versions", "Historique de chaque workflow : ce qui est en service, en préparation, et ce qui a changé."],
+  simulators: ["Simulateurs", "Partenaires simulés pour la démonstration : choisissez leur comportement, envoyez les rappels."],
+};
+
+function PageTitle({ page }: { page: Page }) {
+  const [title, description] = PAGE_TITLES[page];
+  return (
+    <div className="mb-5">
+      <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{title}</h1>
+      <p className="mt-1 text-sm text-ink-muted">{description}</p>
+    </div>
   );
 }
 
@@ -104,8 +123,11 @@ const LIVE_LABELS: Record<LiveStatus, string> = { connecting: "Connexion…", li
 
 function LiveIndicator({ status }: { status: LiveStatus }) {
   return (
-    <div className="ml-auto flex items-center gap-1.5 text-xs text-ink-muted" role="status">
-      <Radio className={clsx("size-3.5", status === "live" ? "text-emerald-500" : "text-amber-500")} />
+    <div className="ml-auto flex items-center gap-2 rounded-full border border-line bg-cream px-3 py-1 text-xs text-ink-muted" role="status">
+      <span className="relative flex size-2">
+        {status === "live" && <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-40" />}
+        <span className={clsx("relative inline-flex size-2 rounded-full", status === "live" ? "bg-success" : "bg-secondary")} />
+      </span>
       {LIVE_LABELS[status]}
     </div>
   );

@@ -4,15 +4,15 @@ import type { ReactNode } from "react";
 export function highlight(code: string, language: "yaml" | "json"): ReactNode[] {
   return code.split("\n").map((line, index) => (
     <div key={index} className="table-row">
-      <span className="table-cell select-none pr-4 text-right text-ink-muted/50">{index + 1}</span>
+      <span className="table-cell select-none pr-4 text-right text-ink-muted/60">{index + 1}</span>
       <span className="table-cell whitespace-pre">{language === "yaml" ? yamlLine(line) : jsonLine(line)}</span>
     </div>
   ));
 }
 
-const KEY = "text-sky-700 dark:text-sky-300";
-const STRING = "text-emerald-700 dark:text-emerald-300";
-const LITERAL = "text-violet-700 dark:text-violet-300";
+const KEY = "text-accent font-medium";
+const STRING = "text-ink";
+const LITERAL = "text-ink font-semibold";
 const COMMENT = "text-ink-muted italic";
 
 function value(text: string): ReactNode {
