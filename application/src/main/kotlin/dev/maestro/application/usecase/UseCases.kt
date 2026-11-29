@@ -4,15 +4,21 @@ import dev.maestro.application.UnknownNode
 import dev.maestro.application.UnknownWorkflow
 import dev.maestro.application.UnknownWorkflowInstance
 import dev.maestro.application.port.inbound.GetWorkflowInstance
+import dev.maestro.application.port.inbound.ListCanonicalNodes
 import dev.maestro.application.port.inbound.ListWorkflowDefinitions
 import dev.maestro.application.port.inbound.ListWorkflowInstances
 import dev.maestro.application.port.inbound.ReceiveCallback
 import dev.maestro.application.port.inbound.ReceiveCallbackCommand
 import dev.maestro.application.port.inbound.StartWorkflow
 import dev.maestro.application.port.inbound.StartWorkflowCommand
+import dev.maestro.application.port.inbound.ValidateWorkflowDefinition
 import dev.maestro.application.port.inbound.WakeUpDueInstances
+import dev.maestro.application.port.inbound.WorkflowValidationResult
+import dev.maestro.application.port.outbound.ParseWorkflowResult
+import dev.maestro.application.port.outbound.WorkflowDefinitionParser
 import dev.maestro.application.port.outbound.WorkflowDefinitions
 import dev.maestro.application.port.outbound.WorkflowInstances
+import dev.maestro.domain.definition.CanonicalNode
 import dev.maestro.domain.definition.WorkflowDefinition
 import dev.maestro.domain.execution.WorkflowInstance
 import dev.maestro.domain.execution.WorkflowInstanceId
@@ -72,4 +78,30 @@ class ListWorkflowDefinitionsUseCase(
     private val definitions: WorkflowDefinitions,
 ) : ListWorkflowDefinitions {
     override fun listDefinitions(): List<WorkflowDefinition> = definitions.allLatest().sortedBy { it.id.code }
+}
+
+class ListCanonicalNodesUseCase(
+    private val definitions: WorkflowDefinitions,
+) : ListCanonicalNodes {
+    override fun listCanonicalNodes(): List<CanonicalNode> = definitions.catalogue().sortedBy { it.code.value }
+}
+
+class ValidateWorkflowDefinitionUseCase(
+    private val parser: WorkflowDefinitionParser,
+    private val definitions: WorkflowDefinitions,
+) : ValidateWorkflowDefinition {
+    override fun validate(source: String): WorkflowValidationResult =
+        when (val parsed = parser.parse(source)) {
+            is ParseWorkflowResult.Invalid -> WorkflowValidationResult.Invalid(parsed.errors)
+            is ParseWorkflowResult.Parsed -> WorkflowValidationResult.Valid(parsed.definition, warningsFor(parsed.definition))
+        }
+
+    private fun warningsFor(definition: WorkflowDefinition): List<String> {
+        val id = definition.id
+        val latest = definitions.latest(id.code)
+        return listOfNotNull(
+            if (definitions.get(id) != null) "Version ${id.version} of ${id.code} already exists: use a new version number" else null,
+            if (latest != null && latest.id.version > id.version) "A more recent version (${latest.id.version}) of ${id.code} exists" else null,
+        )
+    }
 }

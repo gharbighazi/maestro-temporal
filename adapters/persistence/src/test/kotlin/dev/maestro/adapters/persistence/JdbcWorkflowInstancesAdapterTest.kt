@@ -39,6 +39,8 @@ class JdbcWorkflowInstancesAdapterTest {
             override fun get(id: WorkflowDefinitionId): WorkflowDefinition? = definition.takeIf { it.id == id }
 
             override fun allLatest() = listOf(definition)
+
+            override fun catalogue() = definition.nodes.map { it.canonical }
         }
 
     private val adapter = JdbcWorkflowInstancesAdapter(JdbcClient.create(dataSource), definitions)

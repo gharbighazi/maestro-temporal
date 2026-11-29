@@ -1,4 +1,6 @@
 import type {
+  CanonicalNode,
+  ValidationResponse,
   InstanceDetail,
   InstanceSummary,
   PendingRequest,
@@ -26,6 +28,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   workflows: () => request<WorkflowDefinition[]>("/api/workflows"),
+  catalogue: () => request<CanonicalNode[]>("/api/catalogue"),
+  validateWorkflow: (source: string) =>
+    request<ValidationResponse>("/api/workflows/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/yaml" },
+      body: source,
+    }),
   instances: () => request<InstanceSummary[]>("/api/instances"),
   instance: (id: string) => request<InstanceDetail>(`/api/instances/${id}`),
   startWorkflow: (code: string, orderId: string, attributes: Record<string, string>) =>

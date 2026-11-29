@@ -12,6 +12,8 @@ export const keys = {
 
 export const useWorkflows = () => useQuery({ queryKey: keys.workflows, queryFn: api.workflows, staleTime: Infinity });
 
+export const useCatalogue = () => useQuery({ queryKey: ["catalogue"], queryFn: api.catalogue, staleTime: Infinity });
+
 export const useInstances = () => useQuery({ queryKey: keys.instances, queryFn: api.instances });
 
 export const useInstance = (id: string | null) =>

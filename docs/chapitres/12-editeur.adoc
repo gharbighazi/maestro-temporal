@@ -1,0 +1,85 @@
+[[editeur]]
+= Éditeur visuel de workflows
+
+== Besoin
+
+Composer un workflow à la souris plutôt qu'en écrivant le YAML à la main, et *voir en direct le YAML et le JSON générés*.
+
+== Utilisation
+
+L'éditeur est l'onglet *Éditeur* de l'écran de Maestro.
+
+. *Partir de zéro* (_Nouveau_) ou *d'un workflow existant*. Un workflow existant s'ouvre avec le numéro de version suivant, pour ne pas écraser la version déployée.
+. *Glisser des nœuds canoniques* depuis la palette. Elle liste le catalogue (`GET /api/catalogue`), regroupé par partenaire.
+. *Relier* la sortie d'un nœud (à droite) à l'entrée d'un autre (à gauche) : le second s'exécutera après le premier. Deux nœuds sans lien s'exécutent en parallèle. Les liens qui formeraient un cycle sont refusés.
+. *Cliquer sur un nœud* pour régler, dans l'inspecteur :
+** ses *entrées*, préremplies avec `order.<paramètre>`, avec des suggestions ;
+** ses *résultats* : statut reçu ou délai expiré, décision, nouveau statut de la commande ;
+** sa *condition* d'exécution et le statut de la commande au démarrage.
+. *Lire et récupérer le résultat* : l'aperçu montre le YAML ou le JSON, avec boutons _Copier_ et _Télécharger_.
+
+Raccourcis : kbd:[Suppr] retire le nœud ou le lien sélectionné, kbd:[Ctrl+Z] annule, kbd:[Ctrl+Maj+Z] rétablit, _Réorganiser_ recalcule la disposition. Le brouillon est conservé dans le navigateur : un rechargement de la page ne le perd pas.
+
+.Workflow créé par glisser-déposer : aperçu du YAML généré, accepté par le moteur
+image::editeur-nouveau-yaml.png[Éditeur, nouveau workflow, width=100%]
+
+.Le même workflow, au format JSON
+image::editeur-json.png[Aperçu JSON, width=80%]
+
+.Exemple 2 ouvert dans l'éditeur, en version 2
+image::editeur-existant.png[Éditeur, workflow existant, width=100%]
+
+.Erreur détectée pendant la saisie : le nœud est signalé en rouge, le message mène au nœud
+image::editeur-erreur.png[Éditeur, erreur, width=100%]
+
+== Validation en deux temps
+
+[plantuml, editeur-validation, svg]
+....
+@startuml
+skinparam defaultFontName Arial
+skinparam shadowing false
+autonumber
+actor Utilisateur as U
+participant "Éditeur\n(navigateur)" as E
+participant "Maestro\nPOST /api/workflows/validate" as M
+
+U -> E : modifie le graphe ou un champ
+E -> E : génère le YAML et le JSON
+E -> E : contrôles immédiats\n(identifiants, paramètres, résultats,\ncycles, sorties lues)
+alt problèmes détectés
+  E --> U : nœuds en rouge + liste des problèmes
+else aucun problème
+  E -> M : YAML (après 0,5 s sans modification)
+  M -> M : même lecture et mêmes règles\nque le catalogue (domaine)
+  M --> E : accepté (+ avertissements)\nou refusé (+ erreurs localisées)
+  E --> U : verdict du moteur
+end
+@enduml
+....
+
+* *Les contrôles du navigateur* sont instantanés et rédigés en français. Ils guident la saisie.
+* *Le verdict du moteur fait foi* : Maestro lit le YAML avec le même code que celui qui charge le catalogue au démarrage, donc avec toutes les règles du domaine. Un YAML accepté peut être déposé tel quel dans `bootstrap/src/main/resources/workflows/`.
+* *Avertissements* : le moteur signale aussi une version déjà existante, ou plus ancienne que la version déployée.
+
+== API
+
+[cols="2,3", options="header"]
+|===
+| Appel | Rôle
+
+| `GET /api/catalogue`
+| Nœuds canoniques : partenaire, opération, mode, paramètres, délai, tentatives, compensation.
+
+| `GET /api/workflows`
+| Workflows déployés (dernière version), décrits complètement : entrées, résultats, conditions. Sert à ouvrir un workflow existant dans l'éditeur.
+
+| `POST /api/workflows/validate`
+| Corps : le workflow en YAML ou en JSON. Réponse : `valid`, `errors`, `warnings` et, s'il est valide, le workflow tel que le moteur l'a compris.
+|===
+
+== Limites actuelles
+
+* *Pas d'enregistrement côté serveur* : le workflow se récupère par copie ou téléchargement, puis s'ajoute au dépôt et passe en revue comme le reste du code. Un déploiement depuis l'écran demanderait un stockage des workflows en base, avec des droits d'accès.
+* *La disposition des nœuds n'est pas enregistrée* dans le YAML : à l'ouverture, elle est recalculée automatiquement.
+* *Délais de démonstration* : la palette affiche les délais du catalogue tels que le moteur les applique, donc plafonnés en démonstration (« 1 min » au lieu de 3 jours).

@@ -3,6 +3,7 @@ package dev.maestro.adapters.rest
 import dev.maestro.application.UnknownWorkflow
 import dev.maestro.application.port.inbound.ReceiveCallbackCommand
 import dev.maestro.application.port.inbound.StartWorkflowCommand
+import dev.maestro.application.port.inbound.WorkflowValidationResult
 import dev.maestro.domain.definition.NodeId
 import dev.maestro.domain.definition.PartnerStatus
 import dev.maestro.domain.execution.PartnerResponse
@@ -43,7 +44,15 @@ class RestAdapterTest {
                     started += command
                     instance.id
                 },
+                validateDefinition = { source ->
+                    if (source.contains("broken")) {
+                        WorkflowValidationResult.Invalid(listOf("line 1: broken"))
+                    } else {
+                        WorkflowValidationResult.Valid(Fixtures.studentThenUber(), listOf("Version 1 of commande-standard already exists"))
+                    }
+                },
             ),
+            CatalogueController(listCanonicalNodes = { listOf(Fixtures.student) }),
             InstanceController(listInstances = { listOf(instance) }, getInstance = { instance }),
             CallbackController(receiveCallback = { callbacks += it }),
         ).setControllerAdvice(RestExceptionHandler()).build()
@@ -119,5 +128,43 @@ class RestAdapterTest {
     @Test
     fun `should answer 400 for a malformed instance id`() {
         mockMvc.perform(get("/api/instances/pas-un-uuid")).andExpect(status().isBadRequest)
+    }
+
+    @Test
+    fun `should describe every node completely, so that the editor can open a workflow`() {
+        mockMvc.perform(get("/api/workflows"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].orderStatusOnFailure").value("ANNULEE"))
+            .andExpect(jsonPath("$[0].nodes[0].canonical").value("student.etude-financiere"))
+            .andExpect(jsonPath("$[0].nodes[0].inputs.prix").value("order.prix"))
+            .andExpect(jsonPath("$[0].nodes[0].orderStatusOnStart").value("EN_ETUDE"))
+            .andExpect(jsonPath("$[0].nodes[0].outcomes[2].onTimeout").value(true))
+            .andExpect(jsonPath("$[0].nodes[0].outcomes[2].decision").value("CONTINUE"))
+            .andExpect(jsonPath("$[0].nodes[1].conditionValue").value("order.status"))
+            .andExpect(jsonPath("$[0].nodes[1].conditionEquals").value("VALIDEE_JURIDIQUEMENT"))
+    }
+
+    @Test
+    fun `should expose the catalogue of canonical nodes`() {
+        mockMvc.perform(get("/api/catalogue"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].code").value("student.etude-financiere"))
+            .andExpect(jsonPath("$[0].mode").value("ASYNCHRONOUS"))
+            .andExpect(jsonPath("$[0].parameters[0]").value("adresseLivraison"))
+            .andExpect(jsonPath("$[0].compensation").value("annuler-etude"))
+    }
+
+    @Test
+    fun `should validate a workflow written in YAML`() {
+        mockMvc.perform(post("/api/workflows/validate").contentType("application/yaml").content("code: commande-standard"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.valid").value(true))
+            .andExpect(jsonPath("$.warnings[0]").value("Version 1 of commande-standard already exists"))
+            .andExpect(jsonPath("$.workflow.code").value("commande-standard"))
+
+        mockMvc.perform(post("/api/workflows/validate").contentType(MediaType.TEXT_PLAIN).content("broken"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.valid").value(false))
+            .andExpect(jsonPath("$.errors[0]").value("line 1: broken"))
     }
 }

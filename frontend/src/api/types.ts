@@ -26,12 +26,47 @@ export interface NodeDefinition {
   maxAttempts: number;
   compensation: string | null;
   condition: string | null;
+  canonical: string;
+  conditionValue: string | null;
+  conditionEquals: string | null;
+  inputs: Record<string, string>;
+  outcomes: Outcome[];
+  orderStatusOnStart: string | null;
+}
+
+export type Decision = "CONTINUE" | "STOP" | "FAIL";
+
+export interface Outcome {
+  onStatus: string | null;
+  onTimeout: boolean;
+  decision: Decision;
+  orderStatus: string | null;
 }
 
 export interface WorkflowDefinition {
   code: string;
   version: number;
+  orderStatusOnFailure: string;
+  orderStatusOnAnomaly: string;
   nodes: NodeDefinition[];
+}
+
+export interface CanonicalNode {
+  code: string;
+  partner: string;
+  operation: string;
+  mode: "SYNCHRONOUS" | "ASYNCHRONOUS";
+  parameters: string[];
+  callbackTimeout: string | null;
+  maxAttempts: number;
+  compensation: string | null;
+}
+
+export interface ValidationResponse {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+  workflow: WorkflowDefinition | null;
 }
 
 export interface InstanceSummary {

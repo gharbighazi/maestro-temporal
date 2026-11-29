@@ -23,6 +23,7 @@ Ouvrir http://localhost:8080/ :
 
 * démarrer une commande sur `commande-standard` (student → uber) ou `commande-livree` (branches parallèles) ;
 * dans l'onglet *Simulateurs*, valider ou refuser l'étude de student, ou mettre uber en panne pour voir les relances et la compensation ;
+* dans l'onglet *Éditeur*, composer un workflow par glisser-déposer et voir le YAML et le JSON générés, validés en direct par le moteur ;
 * sans réponse de student, la commande est validée tacitement au bout de *60 secondes*. C'est un réglage de démonstration : le délai réel est de 3 jours.
 
 == Organisation du code

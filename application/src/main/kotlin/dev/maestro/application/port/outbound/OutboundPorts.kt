@@ -1,5 +1,6 @@
 package dev.maestro.application.port.outbound
 
+import dev.maestro.domain.definition.CanonicalNode
 import dev.maestro.domain.definition.WorkflowDefinition
 import dev.maestro.domain.definition.WorkflowDefinitionId
 import dev.maestro.domain.execution.Action
@@ -26,6 +27,21 @@ interface WorkflowDefinitions {
     fun get(id: WorkflowDefinitionId): WorkflowDefinition?
 
     fun allLatest(): List<WorkflowDefinition>
+
+    /** Canonical nodes available to build workflows. */
+    fun catalogue(): List<CanonicalNode>
+}
+
+/** Reads a workflow written in the definition language (YAML, or JSON which is a subset of YAML). */
+fun interface WorkflowDefinitionParser {
+    fun parse(source: String): ParseWorkflowResult
+}
+
+sealed interface ParseWorkflowResult {
+    data class Parsed(val definition: WorkflowDefinition) : ParseWorkflowResult
+
+    /** Every problem found, each one understandable without reading the code. */
+    data class Invalid(val errors: List<String>) : ParseWorkflowResult
 }
 
 /**

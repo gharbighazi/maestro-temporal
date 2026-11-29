@@ -1,5 +1,6 @@
 package dev.maestro.application.port.inbound
 
+import dev.maestro.domain.definition.CanonicalNode
 import dev.maestro.domain.definition.NodeId
 import dev.maestro.domain.definition.PartnerStatus
 import dev.maestro.domain.definition.WorkflowDefinition
@@ -58,4 +59,20 @@ fun interface Subscription {
 /** Notifies, in real time, that an instance changed (used by the progress visualisation). */
 fun interface WatchWorkflowInstances {
     fun subscribe(onChange: (WorkflowInstanceId) -> Unit): Subscription
+}
+
+fun interface ListCanonicalNodes {
+    fun listCanonicalNodes(): List<CanonicalNode>
+}
+
+sealed interface WorkflowValidationResult {
+    /** The engine accepts the workflow. [warnings] do not prevent loading it. */
+    data class Valid(val definition: WorkflowDefinition, val warnings: List<String>) : WorkflowValidationResult
+
+    data class Invalid(val errors: List<String>) : WorkflowValidationResult
+}
+
+/** Checks that a workflow written by hand or by the visual editor would be accepted by the engine. */
+fun interface ValidateWorkflowDefinition {
+    fun validate(source: String): WorkflowValidationResult
 }

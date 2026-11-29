@@ -37,6 +37,8 @@ class InMemoryWorkflowInstances : WorkflowInstances {
 class InMemoryWorkflowDefinitions(vararg definitions: WorkflowDefinition) : WorkflowDefinitions {
     private val all = definitions.toList()
 
+    override fun catalogue() = all.flatMap { d -> d.nodes.map { it.canonical } }.distinct()
+
     override fun latest(code: String) = all.filter { it.id.code == code }.maxByOrNull { it.id.version }
 
     override fun get(id: WorkflowDefinitionId) = all.firstOrNull { it.id == id }

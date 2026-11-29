@@ -152,4 +152,21 @@ class MaestroEndToEndTest {
         val definitions = client.get().uri("/api/workflows").retrieve().body<List<Map<String, Any?>>>()
         assertThat(definitions!!.map { it["code"] }).containsExactlyInAnyOrder("commande-standard", "commande-livree")
     }
+
+    @Test
+    fun `the editor can validate a workflow with the real engine rules`() {
+        val shipped = javaClass.getResource("/workflows/commande-standard-v1.yaml")!!.readText()
+
+        val valid =
+            client.post().uri("/api/workflows/validate").contentType(MediaType.parseMediaType("application/yaml"))
+                .body(shipped.replace("version: 1", "version: 2")).retrieve().body<Map<String, Any?>>()!!
+        val invalid =
+            client.post().uri("/api/workflows/validate").contentType(MediaType.TEXT_PLAIN)
+                .body(shipped.replace("canonical: uber.reservation-materiel", "canonical: uber.inconnu")).retrieve().body<Map<String, Any?>>()!!
+
+        assertThat(valid["valid"]).isEqualTo(true)
+        assertThat(valid["warnings"] as List<*>).isEmpty()
+        assertThat(invalid["valid"]).isEqualTo(false)
+        assertThat((invalid["errors"] as List<*>).single().toString()).contains("unknown canonical node 'uber.inconnu'")
+    }
 }

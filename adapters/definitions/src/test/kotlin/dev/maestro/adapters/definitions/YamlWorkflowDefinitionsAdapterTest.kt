@@ -72,3 +72,50 @@ class YamlWorkflowDefinitionsAdapterTest {
             .hasMessageContaining("unknown canonical node 'uber.inconnu'")
     }
 }
+
+class YamlWorkflowParsingTest {
+    private val directory = Path.of("../../bootstrap/src/main/resources/workflows")
+    private val catalogue = Files.readString(directory.resolve("catalogue.yaml"))
+    private val standard = Files.readString(directory.resolve("commande-standard-v1.yaml"))
+    private val adapter = YamlWorkflowDefinitionsAdapter(catalogue, listOf(standard))
+
+    private fun errorsOf(source: String) = (adapter.parse(source) as dev.maestro.application.port.outbound.ParseWorkflowResult.Invalid).errors
+
+    @Test
+    fun `should expose the catalogue`() {
+        assertThat(adapter.catalogue().map { it.code.value })
+            .containsExactlyInAnyOrder("student.etude-financiere", "uber.reservation-materiel", "assureur.assurance", "transporteur.livraison")
+    }
+
+    @Test
+    fun `should parse a valid workflow, in YAML or in JSON`() {
+        val yaml = adapter.parse(standard.replace("version: 1", "version: 2"))
+        val json =
+            adapter.parse(
+                """{"code":"mini","version":1,"order-status-on-failure":"KO","order-status-on-anomaly":"ANOMALIE",
+                   "nodes":[{"id":"assurance","canonical":"assureur.assurance","inputs":{"prix":"order.prix"},
+                             "outcomes":[{"on-status":"assure","decision":"CONTINUE"}]}]}""",
+            )
+
+        assertThat(yaml).isInstanceOf(dev.maestro.application.port.outbound.ParseWorkflowResult.Parsed::class.java)
+        assertThat(json).isInstanceOf(dev.maestro.application.port.outbound.ParseWorkflowResult.Parsed::class.java)
+    }
+
+    @Test
+    fun `should explain a domain rule violation`() {
+        assertThat(errorsOf(standard.replace("after: [etude-financiere]", "after: [inconnu]")).single())
+            .contains("depends on unknown node inconnu")
+    }
+
+    @Test
+    fun `should locate a missing field`() {
+        assertThat(errorsOf(standard.replace("    canonical: uber.reservation-materiel\n", "")).single())
+            .contains("line").contains("canonical")
+    }
+
+    @Test
+    fun `should report a malformed document and an empty one`() {
+        assertThat(errorsOf("code: [unclosed").single()).contains("line")
+        assertThat(errorsOf("  ")).containsExactly("The workflow is empty")
+    }
+}

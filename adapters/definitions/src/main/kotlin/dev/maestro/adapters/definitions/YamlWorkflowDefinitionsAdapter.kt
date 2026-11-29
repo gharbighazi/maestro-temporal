@@ -1,5 +1,7 @@
 package dev.maestro.adapters.definitions
 
+import dev.maestro.application.port.outbound.ParseWorkflowResult
+import dev.maestro.application.port.outbound.WorkflowDefinitionParser
 import dev.maestro.application.port.outbound.WorkflowDefinitions
 import dev.maestro.domain.definition.CallMode
 import dev.maestro.domain.definition.CanonicalNode
@@ -19,6 +21,7 @@ import dev.maestro.domain.definition.ValueSource
 import dev.maestro.domain.definition.WorkflowDefinition
 import dev.maestro.domain.definition.WorkflowDefinitionId
 import dev.maestro.domain.order.OrderStatus
+import tools.jackson.core.JacksonException
 import tools.jackson.databind.PropertyNamingStrategies
 import tools.jackson.dataformat.yaml.YAMLMapper
 import tools.jackson.module.kotlin.KotlinModule
@@ -37,11 +40,11 @@ class YamlWorkflowDefinitionsAdapter(
     catalogueYaml: String,
     workflowYamls: List<String>,
     maxCallbackTimeout: Duration? = null,
-) : WorkflowDefinitions {
+) : WorkflowDefinitions, WorkflowDefinitionParser {
+    private val catalogue: Map<CanonicalNodeCode, CanonicalNode> = parseCatalogue(catalogueYaml, maxCallbackTimeout)
     private val definitions: Map<WorkflowDefinitionId, WorkflowDefinition>
 
     init {
-        val catalogue = parseCatalogue(catalogueYaml, maxCallbackTimeout)
         definitions =
             workflowYamls
                 .map { parseWorkflow(it, catalogue) }
@@ -55,6 +58,31 @@ class YamlWorkflowDefinitionsAdapter(
     override fun get(id: WorkflowDefinitionId): WorkflowDefinition? = definitions[id]
 
     override fun allLatest(): List<WorkflowDefinition> = definitions.keys.map { it.code }.distinct().mapNotNull(::latest)
+
+    override fun catalogue(): List<CanonicalNode> = catalogue.values.toList()
+
+    /** Same parsing and checks as the workflows of the catalogue: what passes here can be deployed as is. */
+    override fun parse(source: String): ParseWorkflowResult {
+        if (source.isBlank()) return ParseWorkflowResult.Invalid(listOf("The workflow is empty"))
+        return try {
+            ParseWorkflowResult.Parsed(parseWorkflow(source, catalogue))
+        } catch (e: JacksonException) {
+            ParseWorkflowResult.Invalid(listOf(describe(e)))
+        } catch (e: IllegalArgumentException) {
+            ParseWorkflowResult.Invalid(listOf(e.message ?: "Invalid workflow"))
+        }
+    }
+
+    private fun describe(e: JacksonException): String {
+        val path =
+            e.path.joinToString("") { reference ->
+                reference.propertyName?.let { ".$it" } ?: "[${reference.index}]"
+            }.removePrefix(".")
+        val line = e.location?.lineNr?.takeIf { it > 0 }
+        val where = listOfNotNull(line?.let { "line $it" }, path.takeIf { it.isNotEmpty() }?.let { "at $it" }).joinToString(", ")
+        val message = e.originalMessage.substringBefore("\n").substringBefore(" (for ")
+        return if (where.isEmpty()) message else "$where: $message"
+    }
 
     private companion object {
         val yaml: YAMLMapper =

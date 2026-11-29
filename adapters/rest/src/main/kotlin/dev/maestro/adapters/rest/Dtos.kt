@@ -1,6 +1,9 @@
 package dev.maestro.adapters.rest
 
+import dev.maestro.application.port.inbound.WorkflowValidationResult
+import dev.maestro.domain.definition.CanonicalNode
 import dev.maestro.domain.definition.NodeDefinition
+import dev.maestro.domain.definition.OutcomeTrigger
 import dev.maestro.domain.definition.WorkflowDefinition
 import dev.maestro.domain.execution.JournalEntry
 import dev.maestro.domain.execution.NodeRun
@@ -25,6 +28,8 @@ data class CallbackRequest(
 data class WorkflowDefinitionResponse(
     val code: String,
     val version: Int,
+    val orderStatusOnFailure: String,
+    val orderStatusOnAnomaly: String,
     val nodes: List<NodeDefinitionResponse>,
 )
 
@@ -37,7 +42,35 @@ data class NodeDefinitionResponse(
     val callbackTimeout: Duration?,
     val maxAttempts: Int,
     val compensation: String?,
+    /** Human-readable condition, e.g. `order.status == VALIDEE_JURIDIQUEMENT`. */
     val condition: String?,
+    val canonical: String,
+    val conditionValue: String?,
+    val conditionEquals: String?,
+    /** Parameter → value source (`order.<attribute>`, `order.status`, `nodes.<node>.<output>`). */
+    val inputs: Map<String, String>,
+    val outcomes: List<OutcomeResponse>,
+    val orderStatusOnStart: String?,
+)
+
+data class OutcomeResponse(val onStatus: String?, val onTimeout: Boolean, val decision: String, val orderStatus: String?)
+
+data class CanonicalNodeResponse(
+    val code: String,
+    val partner: String,
+    val operation: String,
+    val mode: String,
+    val parameters: List<String>,
+    val callbackTimeout: Duration?,
+    val maxAttempts: Int,
+    val compensation: String?,
+)
+
+data class WorkflowValidationResponse(
+    val valid: Boolean,
+    val errors: List<String>,
+    val warnings: List<String>,
+    val workflow: WorkflowDefinitionResponse?,
 )
 
 data class InstanceSummaryResponse(
@@ -80,7 +113,26 @@ data class NodeRunResponse(
 
 data class JournalEntryResponse(val at: Instant, val kind: String, val node: String?, val detail: String)
 
-fun WorkflowDefinition.toResponse() = WorkflowDefinitionResponse(id.code, id.version, nodes.map { it.toResponse() })
+fun WorkflowDefinition.toResponse() =
+    WorkflowDefinitionResponse(id.code, id.version, orderStatusOnFailure.value, orderStatusOnAnomaly.value, nodes.map { it.toResponse() })
+
+fun CanonicalNode.toResponse() =
+    CanonicalNodeResponse(
+        code = code.value,
+        partner = operation.partner.value,
+        operation = operation.name,
+        mode = mode.name,
+        parameters = parameters.map { it.value }.sorted(),
+        callbackTimeout = callbackTimeout,
+        maxAttempts = retryPolicy.maxAttempts,
+        compensation = compensation?.name,
+    )
+
+fun WorkflowValidationResult.toResponse() =
+    when (this) {
+        is WorkflowValidationResult.Valid -> WorkflowValidationResponse(true, emptyList(), warnings, definition.toResponse())
+        is WorkflowValidationResult.Invalid -> WorkflowValidationResponse(false, errors, emptyList(), null)
+    }
 
 private fun NodeDefinition.toResponse() =
     NodeDefinitionResponse(
@@ -93,6 +145,21 @@ private fun NodeDefinition.toResponse() =
         maxAttempts = canonical.retryPolicy.maxAttempts,
         compensation = canonical.compensation?.name,
         condition = condition?.let { "${it.source} == ${it.expected}" },
+        canonical = canonical.code.value,
+        conditionValue = condition?.source?.toString(),
+        conditionEquals = condition?.expected,
+        inputs = inputs.map { (name, source) -> name.value to source.toString() }.toMap(),
+        outcomes =
+            outcomes.map { rule ->
+                val trigger = rule.trigger
+                OutcomeResponse(
+                    onStatus = (trigger as? OutcomeTrigger.StatusReceived)?.status?.value,
+                    onTimeout = trigger == OutcomeTrigger.TimedOut,
+                    decision = rule.decision.name,
+                    orderStatus = rule.orderStatus?.value,
+                )
+            },
+        orderStatusOnStart = orderStatusOnStart?.value,
     )
 
 fun WorkflowInstance.toSummary() =

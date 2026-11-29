@@ -1,13 +1,14 @@
 import clsx from "clsx";
-import { Activity, FlaskConical, ListTree, Radio } from "lucide-react";
+import { Activity, FlaskConical, ListTree, PencilRuler, Radio } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useInstances, useLiveUpdates, usePending, type LiveStatus } from "./api/queries";
 import { InstanceList } from "./components/InstanceList";
 import { InstanceView } from "./components/InstanceView";
 import { SimulatorsPage } from "./components/SimulatorsPage";
 import { StartOrderForm } from "./components/StartOrderForm";
+import { EditorPage } from "./editor/EditorPage";
 
-type Page = "instances" | "simulators";
+type Page = "instances" | "editor" | "simulators";
 
 export function App() {
   const live = useLiveUpdates();
@@ -39,6 +40,9 @@ export function App() {
             <NavButton active={page === "instances"} onClick={() => setPage("instances")} icon={<ListTree className="size-4" />}>
               Instances
             </NavButton>
+            <NavButton active={page === "editor"} onClick={() => setPage("editor")} icon={<PencilRuler className="size-4" />}>
+              Éditeur
+            </NavButton>
             <NavButton active={page === "simulators"} onClick={() => setPage("simulators")} icon={<FlaskConical className="size-4" />}>
               Simulateurs
               {(pending.data?.length ?? 0) > 0 && (
@@ -59,6 +63,8 @@ export function App() {
             </div>
             <InstanceView instanceId={selectedId} />
           </div>
+        ) : page === "editor" ? (
+          <EditorPage />
         ) : (
           <SimulatorsPage onOpenInstance={openInstance} />
         )}

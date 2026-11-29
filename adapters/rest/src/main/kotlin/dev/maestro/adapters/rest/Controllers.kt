@@ -1,12 +1,14 @@
 package dev.maestro.adapters.rest
 
 import dev.maestro.application.port.inbound.GetWorkflowInstance
+import dev.maestro.application.port.inbound.ListCanonicalNodes
 import dev.maestro.application.port.inbound.ListWorkflowDefinitions
 import dev.maestro.application.port.inbound.ListWorkflowInstances
 import dev.maestro.application.port.inbound.ReceiveCallback
 import dev.maestro.application.port.inbound.ReceiveCallbackCommand
 import dev.maestro.application.port.inbound.StartWorkflow
 import dev.maestro.application.port.inbound.StartWorkflowCommand
+import dev.maestro.application.port.inbound.ValidateWorkflowDefinition
 import dev.maestro.domain.definition.NodeId
 import dev.maestro.domain.definition.PartnerStatus
 import dev.maestro.domain.execution.WorkflowInstanceId
@@ -29,9 +31,16 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder
 class WorkflowController(
     private val listDefinitions: ListWorkflowDefinitions,
     private val startWorkflow: StartWorkflow,
+    private val validateDefinition: ValidateWorkflowDefinition,
 ) {
     @GetMapping
     fun definitions(): List<WorkflowDefinitionResponse> = listDefinitions.listDefinitions().map { it.toResponse() }
+
+    /** Checks a workflow (YAML or JSON) exactly as the engine would load it. Always 200: the verdict is in the body. */
+    @PostMapping("/validate")
+    fun validate(
+        @RequestBody source: String,
+    ): WorkflowValidationResponse = validateDefinition.validate(source).toResponse()
 
     @PostMapping("/{code}/instances")
     fun start(
@@ -87,4 +96,14 @@ class CallbackController(
             ),
         )
     }
+}
+
+/** Canonical nodes: the palette of the visual workflow editor. */
+@RestController
+@RequestMapping("/api/catalogue")
+class CatalogueController(
+    private val listCanonicalNodes: ListCanonicalNodes,
+) {
+    @GetMapping
+    fun canonicalNodes(): List<CanonicalNodeResponse> = listCanonicalNodes.listCanonicalNodes().map { it.toResponse() }
 }

@@ -5,15 +5,18 @@ import dev.maestro.adapters.partners.HttpPartnerGatewayAdapter
 import dev.maestro.adapters.persistence.JdbcWorkflowInstancesAdapter
 import dev.maestro.application.port.inbound.WakeUpDueInstances
 import dev.maestro.application.port.outbound.PartnerGateway
+import dev.maestro.application.port.outbound.WorkflowDefinitionParser
 import dev.maestro.application.port.outbound.WorkflowDefinitions
 import dev.maestro.application.port.outbound.WorkflowInstances
 import dev.maestro.application.usecase.GetWorkflowInstanceUseCase
 import dev.maestro.application.usecase.InstanceChangeFeed
 import dev.maestro.application.usecase.InstanceUpdater
+import dev.maestro.application.usecase.ListCanonicalNodesUseCase
 import dev.maestro.application.usecase.ListWorkflowDefinitionsUseCase
 import dev.maestro.application.usecase.ListWorkflowInstancesUseCase
 import dev.maestro.application.usecase.ReceiveCallbackUseCase
 import dev.maestro.application.usecase.StartWorkflowUseCase
+import dev.maestro.application.usecase.ValidateWorkflowDefinitionUseCase
 import dev.maestro.application.usecase.WakeUpDueInstancesUseCase
 import dev.maestro.domain.definition.PartnerCode
 import dev.partnersim.SimulatorConfiguration
@@ -81,6 +84,15 @@ class EngineConfiguration {
 
     @Bean
     fun listWorkflowDefinitions(definitions: WorkflowDefinitions) = ListWorkflowDefinitionsUseCase(definitions)
+
+    @Bean
+    fun listCanonicalNodes(definitions: WorkflowDefinitions) = ListCanonicalNodesUseCase(definitions)
+
+    @Bean
+    fun validateWorkflowDefinition(
+        parser: WorkflowDefinitionParser,
+        definitions: WorkflowDefinitions,
+    ) = ValidateWorkflowDefinitionUseCase(parser, definitions)
 }
 
 @Configuration(proxyBeanMethods = false)
