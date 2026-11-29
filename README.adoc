@@ -1,6 +1,8 @@
 = Maestro
 :toc: macro
 
+image::frontend/public/logo.png[Maestro,92]
+
 Orchestrateur de workflows : chaque workflow est un graphe de nœuds canoniques ; chaque nœud appelle un partenaire, en synchrone ou en asynchrone, et fait évoluer la commande. L'avancement est visible en temps réel.
 
 *Statut : prototype.*

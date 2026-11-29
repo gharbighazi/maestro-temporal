@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Activity, FlaskConical, History, ListTree, PencilRuler } from "lucide-react";
+import { FlaskConical, History, ListTree, PencilRuler } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useInstances, useLiveUpdates, usePending, type LiveStatus } from "./api/queries";
 import { InstanceList } from "./components/InstanceList";
@@ -35,9 +35,7 @@ export function App() {
       <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 md:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-ink shadow-sm">
-              <Activity className="size-5" strokeWidth={2.25} />
-            </div>
+            <img src="/logo.png" alt="" className="h-8 w-auto" width={46} height={32} />
             <div className="leading-tight">
               <div className="text-[15px] font-semibold tracking-tight">Maestro</div>
               <div className="text-[11px] text-ink-muted">Orchestration des workflows</div>
