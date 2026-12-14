@@ -16,6 +16,7 @@
         <dependency><groupId>dev.maestro</groupId><artifactId>maestro-adapter-persistence</artifactId></dependency>
         <dependency><groupId>dev.maestro</groupId><artifactId>maestro-adapter-partners</artifactId></dependency>
         <dependency><groupId>dev.maestro</groupId><artifactId>maestro-adapter-rest</artifactId></dependency>
+        <dependency><groupId>dev.maestro</groupId><artifactId>maestro-adapter-temporal</artifactId></dependency>
         <dependency><groupId>dev.maestro</groupId><artifactId>maestro-simulators</artifactId></dependency>
         <dependency><groupId>dev.maestro</groupId><artifactId>maestro-frontend</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
@@ -26,6 +27,7 @@
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit</artifactId><scope>test</scope></dependency>
         <dependency><groupId>org.awaitility</groupId><artifactId>awaitility-kotlin</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>io.temporal</groupId><artifactId>temporal-testing</artifactId><scope>test</scope></dependency>
         <dependency><groupId>dev.maestro</groupId><artifactId>maestro-domain</artifactId><version>${project.version}</version><type>test-jar</type><scope>test</scope></dependency>
     </dependencies>
     <build>

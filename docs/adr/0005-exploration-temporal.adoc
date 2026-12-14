@@ -1,0 +1,85 @@
+[[adr-0005]]
+= ADR-0005 : Exploration de Temporal comme moteur d'orchestration — étape 1
+
+[horizontal]
+Statut:: Étape 1 validée ; exploration en cours
+Date:: 2026-12-14
+
+== Contexte
+
+Le projet `maestro-temporal` reprend le prototype Maestro (interface, éditeur, versions, simulateurs) pour remplacer son moteur maison par *Temporal*, en restant en Kotlin, Spring Boot et Maven.
+
+Le moteur maison a une limite connue (ADR-0002) : un seul serveur à la fois, à cause d'un verrou en mémoire. Temporal fournit nativement ce qu'il a fallu écrire à la main : minuteurs durables, relances, signaux, compensation, exécution sur plusieurs serveurs.
+
+*Étape 1 : prouver la faisabilité* sur un premier exemple, *réservation du matériel (uber, synchrone) puis étude financière (student, asynchrone)*, avant tout investissement plus large.
+
+== Ce qui a été réalisé
+
+Nouveau module `adapters/temporal`. Le domaine et l'application restent sans dépendance à Temporal, ce que vérifie ArchUnit.
+
+[cols="1,3", options="header"]
+|===
+| Élément | Rôle
+
+| `ReservationThenStudyWorkflow`
+| Workflow Temporal :
+réservation → étude ; signal `partnerCallback` pour le rappel de student ; minuteur durable de 3 jours avec validation tacite ; requête `progress` pour l'écran de suivi.
+
+| `PartnerActivities` et `TemporalPartnerActivitiesAdapter`
+| Appels aux partenaires sous forme d'activités Temporal, branchées sur la *passerelle HTTP existante* : mêmes clés d'idempotence, même URL de rappel, mêmes simulateurs. Un refus (4xx) est un échec non relancé ; une panne (5xx, réseau) est relancée.
+
+| Options de relance
+| Identiques au catalogue YAML : 3 tentatives, 5 s puis doublement.
+|===
+
+== Résultats
+
+* *14 tests* passent, dont 9 scénarios du workflow sur l'environnement de test de Temporal (en mémoire, temps accéléré : 3 jours simulés en quelques millisecondes) :
+** cas nominal ;
+** état visible pendant l'attente, avec l'échéance ;
+** validation tacite ;
+** refus juridique ;
+** réservation refusée ;
+** relances d'uber ;
+** étude en échec ;
+** compensation impossible, donc anomalie ;
+** rappel en double.
+* *Compatibilité Spring Boot 4.2 vérifiée* : le workflow tourne dans la vraie application, ses activités appellent les simulateurs en HTTP (`TemporalCompatibilityTest`).
+* *Le moteur maison et ses tests restent intacts* : les deux moteurs cohabitent pendant l'exploration.
+
+== Points techniques découverts
+
+[cols="1,2", options="header"]
+|===
+| Point | Solution retenue
+
+| Spring Boot 4.2 impose gRPC 1.84 et Protobuf 4.x ; Temporal 1.42 est construit avec gRPC 1.86 et Protobuf 3.25.
+| Versions alignées sur Temporal dans le POM parent (`grpc-java.version`, `protobuf-java.version`). Rien d'autre dans le projet n'utilise gRPC ni Protobuf.
+
+| Temporal sérialise avec *Jackson 2*, Spring Boot 4 utilise *Jackson 3*.
+| Les deux coexistent. La nomenclature Jackson 2 de Spring Boot (2.21.8) est importée pour n'avoir qu'une seule version de Jackson 2.
+
+| `KotlinObjectMapperFactory` (temporal-kotlin 1.42) plante avec jackson-module-kotlin 2.21 (`NoSuchMethodError`).
+| Sérialiseur construit dans `TemporalSerialization` (sérialiseur par défaut de Temporal + module Kotlin récent). *Le même sérialiseur doit être configuré partout* : client, workers, tests.
+
+| Le starter Spring Boot de Temporal semble prévu pour Spring Boot 2.7.
+| Non utilisé : le client et les workers seront créés à la main dans `bootstrap` (étape 3).
+|===
+
+== Hypothèses métier à confirmer
+
+L'ordre de l'exemple est inversé par rapport au prototype : la réservation passe *avant* l'étude. Retenu :
+
+* *Si student refuse*, la réservation est *annulée* (compensation), puis le workflow s'arrête. La commande reste « Refusée juridiquement ».
+* *Si l'étude échoue* (panne persistante, refus technique, statut inconnu), la réservation est annulée et la commande passe « Annulée ».
+* *Si l'annulation de la réservation échoue*, la commande passe « En anomalie ».
+* *Le délai de 3 jours* court à partir de l'acquittement de student (Q-03).
+
+== Prochaines étapes
+
+. *Interpréteur générique* : un seul workflow Temporal qui exécute n'importe quel graphe YAML (séquence, parallèle, conditions, compensation), rejoué sur les scénarios du moteur maison.
+. *Branchement dans l'application* :
+** démarrage des commandes et réception des rappels (API REST → signal) ;
+** écran de suivi alimenté par la requête `progress` et la recherche de workflows de Temporal.
+. *Serveur Temporal réel* (`temporal server start-dev` en local, ou Temporal Cloud), puis tests de reprise après redémarrage et avec plusieurs workers.
+. *Décision* de retirer le moteur maison de ce projet.

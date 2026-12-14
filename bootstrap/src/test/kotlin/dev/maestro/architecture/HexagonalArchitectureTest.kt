@@ -28,6 +28,7 @@ class HexagonalArchitectureTest {
                 "org.hibernate..",
                 "com.fasterxml.jackson..",
                 "tools.jackson..",
+                "io.temporal..",
             )
     }
 

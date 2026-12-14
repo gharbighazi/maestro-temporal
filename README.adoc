@@ -1,7 +1,16 @@
-= Maestro
+= Maestro Temporal
 :toc: macro
 
 image::frontend/public/logo.png[Maestro,92]
+
+*Exploration de Temporal comme moteur d'orchestration de Maestro.* Ce projet part du prototype `gharbighazi/maestro` (interface, éditeur, versions, simulateurs) et remplace progressivement son moteur maison par Temporal, en Kotlin, Spring Boot et Maven. Avancement et décisions : ADR-0005 dans la documentation.
+
+[cols="1,3"]
+|===
+| Étape 1 (faite) | Faisabilité : workflow Temporal « réservation du matériel puis étude financière », testé en temps accéléré et dans l'application Spring Boot 4 (module `adapters/temporal`).
+| Étape 2 | Interpréteur générique des workflows YAML sur Temporal.
+| Étape 3 | Branchement dans l'application (API, rappels, écran de suivi) et serveur Temporal réel.
+|===
 
 Orchestrateur de workflows : chaque workflow est un graphe de nœuds canoniques ; chaque nœud appelle un partenaire, en synchrone ou en asynchrone, et fait évoluer la commande. L'avancement est visible en temps réel.
 
@@ -41,6 +50,7 @@ Architecture hexagonale, une couche par module Maven (voir l'ADR-0002 dans la do
 | `adapters/persistence` | Stockage JDBC des instances (document JSON, verrouillage optimiste).
 | `adapters/partners` | Appels HTTP aux partenaires.
 | `adapters/rest` | API REST, réception des rappels, flux temps réel (SSE).
+| `adapters/temporal` | Moteur Temporal (en exploration) : workflows, activités partenaires, sérialisation.
 | `simulators/` | Partenaires simulés, pour la démonstration et les tests uniquement.
 | `frontend/` | Écran de suivi : React, TypeScript, Vite, Tailwind, React Flow, TanStack Query.
 | `bootstrap/` | Application Spring Boot : configuration, planificateur des échéances.
