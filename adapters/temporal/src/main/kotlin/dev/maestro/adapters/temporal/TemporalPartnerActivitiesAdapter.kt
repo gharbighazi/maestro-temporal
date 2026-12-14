@@ -24,7 +24,7 @@ class TemporalPartnerActivitiesAdapter(
             Action.CallPartner(
                 instanceId = WorkflowInstanceId.parse(request.workflowId),
                 nodeId = NodeId(request.nodeId),
-                attempt = currentAttempt(),
+                attempt = request.attempt.takeIf { it > 0 } ?: currentAttempt(),
                 operation = PartnerOperation(PartnerCode(request.partner), request.operation),
                 mode = if (request.asynchronous) CallMode.ASYNCHRONOUS else CallMode.SYNCHRONOUS,
                 inputs = request.inputs.mapKeys { (name, _) -> ParameterName(name) },
@@ -37,7 +37,7 @@ class TemporalPartnerActivitiesAdapter(
             Action.Compensate(
                 instanceId = WorkflowInstanceId.parse(request.workflowId),
                 nodeId = NodeId(request.nodeId),
-                attempt = currentAttempt(),
+                attempt = request.attempt.takeIf { it > 0 } ?: currentAttempt(),
                 operation = PartnerOperation(PartnerCode(request.partner), request.operation),
                 inputs = request.inputs.mapKeys { (name, _) -> ParameterName(name) },
                 outputs = request.outputs,

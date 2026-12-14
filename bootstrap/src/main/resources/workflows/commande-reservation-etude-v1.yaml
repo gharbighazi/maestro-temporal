@@ -1,0 +1,35 @@
+# Premier exemple de l'exploration Temporal : réservation du matériel (uber, synchrone),
+# puis étude financière (student, asynchrone). Un refus de student annule la réservation.
+code: commande-reservation-etude
+version: 1
+order-status-on-failure: ANNULEE
+order-status-on-anomaly: EN_ANOMALIE
+nodes:
+  - id: reservation-materiel
+    canonical: uber.reservation-materiel
+    inputs:
+      quantite: order.quantiteMateriel
+      adresseLivraison: order.adresseLivraison
+    outcomes:
+      - on-status: materiel_reserve
+        decision: CONTINUE
+        order-status: MATERIEL_RESERVE
+
+  - id: etude-financiere
+    canonical: student.etude-financiere
+    after: [reservation-materiel]
+    order-status-on-start: EN_ETUDE
+    inputs:
+      prix: order.prix
+      dateCommande: order.date
+      adresseLivraison: order.adresseLivraison
+    outcomes:
+      - on-status: commande_valide_juridique
+        decision: CONTINUE
+        order-status: VALIDEE_JURIDIQUEMENT
+      - on-status: commande_refusee_juridique   # refus : échec métier → annulation de la réservation
+        decision: FAIL
+        order-status: REFUSEE_JURIDIQUEMENT
+      - on-timeout: true                         # 3 jours sans réponse : validation tacite
+        decision: CONTINUE
+        order-status: VALIDEE_JURIDIQUEMENT

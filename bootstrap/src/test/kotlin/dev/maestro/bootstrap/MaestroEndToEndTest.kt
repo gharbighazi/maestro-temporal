@@ -28,7 +28,6 @@ import java.time.Duration
     properties = [
         "spring.datasource.url=jdbc:h2:mem:e2e;DB_CLOSE_DELAY=-1",
         "maestro.max-callback-timeout=PT2S",
-        "maestro.wake-up-interval=200ms",
     ],
 )
 class MaestroEndToEndTest {
@@ -150,7 +149,7 @@ class MaestroEndToEndTest {
         assertThat(page).contains("Maestro · suivi des workflows")
 
         val definitions = client.get().uri("/api/workflows").retrieve().body<List<Map<String, Any?>>>()
-        assertThat(definitions!!.map { it["code"] }).containsExactlyInAnyOrder("commande-standard", "commande-livree")
+        assertThat(definitions!!.map { it["code"] }).contains("commande-standard", "commande-livree", "commande-reservation-etude")
     }
 
     @Test
@@ -211,5 +210,30 @@ class MaestroEndToEndTest {
         val conflict = client.post().uri("/api/workflows/drafts").contentType(MediaType.APPLICATION_JSON)
             .body(mapOf("source" to v2)).exchange { _, response -> response.statusCode.value() }
         assertThat(conflict).isEqualTo(409)
+    }
+
+    @Test
+    fun `reservation then study on Temporal - a legal refusal cancels the reservation`() {
+        val id =
+            checkNotNull(
+                client.post().uri("/api/workflows/commande-reservation-etude/instances").contentType(MediaType.APPLICATION_JSON)
+                    .body(
+                        mapOf(
+                            "orderId" to "cmd-e2e-reservation",
+                            "attributes" to mapOf("prix" to "1200.00", "date" to "2026-12-14", "adresseLivraison" to "12 rue des Lilas", "quantiteMateriel" to "4"),
+                        ),
+                    )
+                    .retrieve().body<Map<String, String>>()?.get("instanceId"),
+            )
+        eventually { assertThat(orderStatus(id)).isEqualTo("EN_ETUDE") }
+
+        simulator.sendCallback(pendingStudyFor(id).id, "commande_refusee_juridique")
+
+        eventually {
+            assertThat(instance(id)["status"]).isEqualTo("FAILED")
+            assertThat(orderStatus(id)).isEqualTo("REFUSEE_JURIDIQUEMENT")
+        }
+        val cancellation = simulator.receivedRequests().first { it.key == OperationKey("uber", "annuler-reservation") && it.idempotencyKey?.startsWith(id) == true }
+        assertThat((cancellation.body["outputs"] as Map<*, *>)["reservationId"]).isNotNull()
     }
 }

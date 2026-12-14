@@ -14,7 +14,6 @@ data class MaestroProperties(
     val partners: Map<String, PartnerProperties> = emptyMap(),
     /** Ceiling on callback timeouts, to demonstrate 3-day deadlines in seconds. Leave empty in production. */
     val maxCallbackTimeout: Duration? = null,
-    val wakeUpInterval: Duration = Duration.ofSeconds(1),
     val partnerTimeout: Duration = Duration.ofSeconds(10),
 )
 

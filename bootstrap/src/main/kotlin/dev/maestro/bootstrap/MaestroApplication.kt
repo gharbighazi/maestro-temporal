@@ -3,11 +3,9 @@ package dev.maestro.bootstrap
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.runApplication
-import org.springframework.scheduling.annotation.EnableScheduling
 
 @SpringBootApplication(scanBasePackages = ["dev.maestro.bootstrap", "dev.maestro.adapters.rest"])
-@EnableScheduling
-@EnableConfigurationProperties(MaestroProperties::class)
+@EnableConfigurationProperties(MaestroProperties::class, TemporalProperties::class)
 class MaestroApplication
 
 fun main(args: Array<String>) {

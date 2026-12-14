@@ -2,17 +2,16 @@ package dev.maestro.application.fakes
 
 import dev.maestro.application.port.outbound.DefinitionFiles
 import dev.maestro.application.port.outbound.ParseWorkflowResult
-import dev.maestro.application.port.outbound.PartnerGateway
+import dev.maestro.application.port.outbound.OrchestrationEngine
 import dev.maestro.application.port.outbound.WorkflowDefinitionParser
 import dev.maestro.application.port.outbound.WorkflowVersionStore
 import dev.maestro.application.port.outbound.WorkflowDefinitions
 import dev.maestro.application.port.outbound.WorkflowInstances
-import dev.maestro.domain.definition.PartnerOperation
+import dev.maestro.domain.definition.NodeId
+import dev.maestro.domain.definition.PartnerStatus
 import dev.maestro.domain.definition.WorkflowDefinition
 import dev.maestro.domain.definition.WorkflowDefinitionId
 import dev.maestro.domain.definition.WorkflowVersion
-import dev.maestro.domain.execution.Action
-import dev.maestro.domain.execution.PartnerResponse
 import dev.maestro.domain.execution.WorkflowInstance
 import dev.maestro.domain.execution.WorkflowInstanceId
 import java.time.Clock
@@ -24,7 +23,7 @@ import java.time.ZoneOffset
 class InMemoryWorkflowInstances : WorkflowInstances {
     private val store = linkedMapOf<WorkflowInstanceId, WorkflowInstance>()
 
-    override fun save(instance: WorkflowInstance) {
+    override fun saveProgress(instance: WorkflowInstance) {
         store[instance.id] = instance
     }
 
@@ -34,11 +33,6 @@ class InMemoryWorkflowInstances : WorkflowInstances {
 
     override fun countByDefinition() = store.values.groupingBy { it.definition.id }.eachCount()
 
-    override fun findIdsToWakeUpAt(now: Instant) =
-        store.values
-            .filter { !it.status.isFinal }
-            .filter { instance -> instance.nextWakeUp()?.let { !it.isAfter(now) } ?: false }
-            .map { it.id }
 }
 
 class InMemoryWorkflowDefinitions(vararg definitions: WorkflowDefinition) : WorkflowDefinitions {
@@ -53,28 +47,25 @@ class InMemoryWorkflowDefinitions(vararg definitions: WorkflowDefinition) : Work
     override fun allLatest() = all.groupBy { it.id.code }.values.map { versions -> versions.maxBy { it.id.version } }
 }
 
-/** Partner whose answers are scripted per operation; records every call it receives. */
-class ScriptedPartnerGateway : PartnerGateway {
-    private val scripts = mutableMapOf<PartnerOperation, ArrayDeque<() -> PartnerResponse>>()
-    val received = mutableListOf<Action>()
+/** Engine that records what it is asked; [finished] simulates executions already completed. */
+class FakeOrchestrationEngine : OrchestrationEngine {
+    val started = mutableListOf<WorkflowInstance>()
+    val callbacks = mutableListOf<Triple<WorkflowInstanceId, NodeId, PartnerStatus>>()
+    val finished = mutableSetOf<WorkflowInstanceId>()
 
-    fun whenCalled(
-        operation: PartnerOperation,
-        vararg responses: () -> PartnerResponse,
-    ) {
-        scripts.getOrPut(operation) { ArrayDeque() }.addAll(responses)
+    override fun start(instance: WorkflowInstance) {
+        started += instance
     }
 
-    fun receivedFor(operation: PartnerOperation) = received.filter { it.operation == operation }
-
-    override fun call(action: Action.CallPartner) = answer(action)
-
-    override fun compensate(action: Action.Compensate) = answer(action)
-
-    private fun answer(action: Action): PartnerResponse {
-        received += action
-        val script = scripts[action.operation]?.removeFirstOrNull() ?: error("No scripted response for ${action.operation}")
-        return script()
+    override fun deliverCallback(
+        instanceId: WorkflowInstanceId,
+        nodeId: NodeId,
+        status: PartnerStatus,
+        outputs: Map<String, String>,
+    ): Boolean {
+        if (instanceId in finished) return false
+        callbacks += Triple(instanceId, nodeId, status)
+        return true
     }
 }
 

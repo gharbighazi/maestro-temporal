@@ -170,6 +170,30 @@ object Fixtures {
             orderStatusOnAnomaly = IN_ANOMALY,
         )
 
+    /** Example of the Temporal exploration: equipment reservation first, then the financial study. */
+    fun reservationThenStudy() =
+        WorkflowDefinition(
+            id = WorkflowDefinitionId("commande-reservation-etude", 1),
+            nodes =
+                listOf(
+                    reservationNode(after = emptySet()).copy(
+                        condition = null,
+                        outcomes = listOf(OutcomeRule(OutcomeTrigger.StatusReceived(RESERVED), Decision.CONTINUE, EQUIPMENT_RESERVED)),
+                    ),
+                    studyNode().copy(
+                        after = setOf(RESERVATION),
+                        outcomes =
+                            listOf(
+                                OutcomeRule(OutcomeTrigger.StatusReceived(VALID), Decision.CONTINUE, LEGALLY_VALIDATED),
+                                OutcomeRule(OutcomeTrigger.StatusReceived(REFUSED), Decision.FAIL, LEGALLY_REFUSED),
+                                OutcomeRule(OutcomeTrigger.TimedOut, Decision.CONTINUE, LEGALLY_VALIDATED),
+                            ),
+                    ),
+                ),
+            orderStatusOnFailure = CANCELLED,
+            orderStatusOnAnomaly = IN_ANOMALY,
+        )
+
     fun anOrder(
         id: String = "cmd-1",
         attributes: Map<String, String> =

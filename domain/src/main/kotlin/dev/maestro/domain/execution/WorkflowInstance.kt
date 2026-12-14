@@ -50,6 +50,9 @@ class WorkflowInstance private constructor(
     private val entries: MutableList<JournalEntry> = journal.toMutableList()
     private val pendingActions: MutableList<Action> = mutableListOf()
 
+    /** Order status of a failure decided by an outcome rule (e.g. legal refusal): kept once compensated. */
+    private var failureOrderStatus: OrderStatus? = null
+
     init {
         require(runs.keys == definition.nodes.map { it.id }.toSet()) { "Instance $id must have one run per node" }
     }
@@ -275,7 +278,10 @@ class WorkflowInstance private constructor(
                 if (rule.decision == Decision.STOP && status == InstanceStatus.RUNNING) stop(node.id, now)
             }
             Decision.FAIL -> {
-                if (status == InstanceStatus.RUNNING) rule.orderStatus?.let { changeOrderStatus(it, now) }
+                if (status == InstanceStatus.RUNNING) {
+                    rule.orderStatus?.let { changeOrderStatus(it, now) }
+                    failureOrderStatus = rule.orderStatus
+                }
                 fail(node.id, "failure decided on $trigger", now)
             }
         }
@@ -381,7 +387,7 @@ class WorkflowInstance private constructor(
                     changeOrderStatus(definition.orderStatusOnAnomaly, now)
                     close(InstanceStatus.IN_ANOMALY, JournalKind.INSTANCE_IN_ANOMALY, now)
                 } else {
-                    changeOrderStatus(definition.orderStatusOnFailure, now)
+                    changeOrderStatus(failureOrderStatus ?: definition.orderStatusOnFailure, now)
                     close(InstanceStatus.FAILED, JournalKind.INSTANCE_FAILED, now)
                 }
             InstanceStatus.COMPLETED, InstanceStatus.STOPPED, InstanceStatus.FAILED, InstanceStatus.IN_ANOMALY -> Unit

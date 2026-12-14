@@ -63,3 +63,5 @@ include::adr/0003-frontend-react.adoc[leveloffset=+1]
 include::adr/0004-versions-workflows.adoc[leveloffset=+1]
 
 include::adr/0005-exploration-temporal.adoc[leveloffset=+1]
+
+include::adr/0006-temporal-moteur-generique.adoc[leveloffset=+1]

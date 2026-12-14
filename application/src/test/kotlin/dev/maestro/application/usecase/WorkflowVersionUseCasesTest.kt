@@ -108,9 +108,9 @@ class WorkflowVersionUseCasesTest {
         save("V2")
         publish.publish(PublishWorkflowVersionCommand(v2.id, null))
         save("V3", "brouillon")
-        instances.save(WorkflowInstance.start(WorkflowInstanceId.random(), v1, Fixtures.anOrder(), T0))
-        instances.save(WorkflowInstance.start(WorkflowInstanceId.random(), v2, Fixtures.anOrder("cmd-2"), T0))
-        instances.save(WorkflowInstance.start(WorkflowInstanceId.random(), v2, Fixtures.anOrder("cmd-3"), T0))
+        instances.saveProgress(WorkflowInstance.start(WorkflowInstanceId.random(), v1, Fixtures.anOrder(), T0))
+        instances.saveProgress(WorkflowInstance.start(WorkflowInstanceId.random(), v2, Fixtures.anOrder("cmd-2"), T0))
+        instances.saveProgress(WorkflowInstance.start(WorkflowInstanceId.random(), v2, Fixtures.anOrder("cmd-3"), T0))
 
         val entry = listHistories.listHistories().single()
 

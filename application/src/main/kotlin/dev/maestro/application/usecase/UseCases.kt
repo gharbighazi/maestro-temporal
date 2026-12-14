@@ -12,7 +12,8 @@ import dev.maestro.application.port.inbound.ReceiveCallbackCommand
 import dev.maestro.application.port.inbound.StartWorkflow
 import dev.maestro.application.port.inbound.StartWorkflowCommand
 import dev.maestro.application.port.inbound.ValidateWorkflowDefinition
-import dev.maestro.application.port.inbound.WakeUpDueInstances
+import dev.maestro.application.port.inbound.RecordInstanceProgress
+import dev.maestro.application.port.outbound.OrchestrationEngine
 import dev.maestro.application.port.inbound.WorkflowValidationResult
 import dev.maestro.application.port.outbound.ParseWorkflowResult
 import dev.maestro.application.port.outbound.WorkflowDefinitionParser
@@ -27,38 +28,49 @@ import java.time.Clock
 
 class StartWorkflowUseCase(
     private val definitions: WorkflowDefinitions,
-    private val updater: InstanceUpdater,
+    private val instances: WorkflowInstances,
+    private val engine: OrchestrationEngine,
+    private val changeFeed: InstanceChangeFeed,
     private val clock: Clock,
 ) : StartWorkflow {
     override fun start(command: StartWorkflowCommand): WorkflowInstanceId {
         val definition = definitions.latest(command.workflowCode) ?: throw UnknownWorkflow(command.workflowCode)
         val order = Order.create(command.orderId, command.orderAttributes)
         val instance = WorkflowInstance.start(WorkflowInstanceId.random(), definition, order, clock.instant())
-        updater.create(instance)
+        // Visible at once on the screens; the engine replaces this first state as soon as it runs.
+        instances.saveProgress(instance)
+        changeFeed.publish(instance.id)
+        engine.start(instance)
         return instance.id
     }
 }
 
 class ReceiveCallbackUseCase(
-    private val updater: InstanceUpdater,
+    private val instances: WorkflowInstances,
+    private val engine: OrchestrationEngine,
+    private val changeFeed: InstanceChangeFeed,
+    private val clock: Clock,
 ) : ReceiveCallback {
     override fun receive(command: ReceiveCallbackCommand) {
-        updater.update(command.instanceId) { instance, now ->
-            if (!instance.definition.contains(command.nodeId)) throw UnknownNode(command.instanceId, command.nodeId)
-            instance.recordCallback(command.nodeId, command.status, command.outputs, now)
+        val instance = instances.findById(command.instanceId) ?: throw UnknownWorkflowInstance(command.instanceId)
+        if (!instance.definition.contains(command.nodeId)) throw UnknownNode(command.instanceId, command.nodeId)
+        val delivered = engine.deliverCallback(command.instanceId, command.nodeId, command.status, command.outputs)
+        if (!delivered) {
+            // Finished execution: the domain records the callback as ignored, for the operators (Q-04).
+            instance.recordCallback(command.nodeId, command.status, command.outputs, clock.instant())
+            instances.saveProgress(instance)
+            changeFeed.publish(instance.id)
         }
     }
 }
 
-class WakeUpDueInstancesUseCase(
+class RecordInstanceProgressUseCase(
     private val instances: WorkflowInstances,
-    private val updater: InstanceUpdater,
-    private val clock: Clock,
-) : WakeUpDueInstances {
-    override fun wakeUpDueInstances(): Int {
-        val due = instances.findIdsToWakeUpAt(clock.instant())
-        due.forEach { id -> updater.update(id) { instance, now -> instance.wakeUp(now) } }
-        return due.size
+    private val changeFeed: InstanceChangeFeed,
+) : RecordInstanceProgress {
+    override fun record(instance: WorkflowInstance) {
+        instances.saveProgress(instance)
+        changeFeed.publish(instance.id)
     }
 }
 

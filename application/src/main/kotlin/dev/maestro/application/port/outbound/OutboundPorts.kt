@@ -1,6 +1,8 @@
 package dev.maestro.application.port.outbound
 
 import dev.maestro.domain.definition.CanonicalNode
+import dev.maestro.domain.definition.NodeId
+import dev.maestro.domain.definition.PartnerStatus
 import dev.maestro.domain.definition.WorkflowDefinition
 import dev.maestro.domain.definition.WorkflowDefinitionId
 import dev.maestro.domain.definition.WorkflowVersion
@@ -8,21 +10,38 @@ import dev.maestro.domain.execution.Action
 import dev.maestro.domain.execution.PartnerResponse
 import dev.maestro.domain.execution.WorkflowInstance
 import dev.maestro.domain.execution.WorkflowInstanceId
-import java.time.Instant
 
+/**
+ * Progress of the instances, as last reported by the orchestration engine: what the screens show.
+ * The engine (Temporal) is the source of truth of the execution; this is its read model.
+ */
 interface WorkflowInstances {
-    /** Inserts or updates; fails if the stored version differs from [WorkflowInstance.version]. */
-    fun save(instance: WorkflowInstance)
+    /** Inserts or replaces the progress of an instance. */
+    fun saveProgress(instance: WorkflowInstance)
 
     fun findById(id: WorkflowInstanceId): WorkflowInstance?
 
     fun findAll(): List<WorkflowInstance>
 
-    /** Unfinished instances whose next wake-up is at or before [now]. */
-    fun findIdsToWakeUpAt(now: Instant): List<WorkflowInstanceId>
-
     /** Number of instances (whatever their status) started with each workflow version. */
     fun countByDefinition(): Map<WorkflowDefinitionId, Int>
+}
+
+/**
+ * Durable execution of the instances (Temporal). It runs the rules of the domain aggregate, calls the
+ * partners, waits for callbacks and deadlines, and reports progress through RecordInstanceProgress.
+ */
+interface OrchestrationEngine {
+    /** Starts the execution of an instance created in its initial state. */
+    fun start(instance: WorkflowInstance)
+
+    /** @return false when the execution is already finished: the callback is too late. */
+    fun deliverCallback(
+        instanceId: WorkflowInstanceId,
+        nodeId: NodeId,
+        status: PartnerStatus,
+        outputs: Map<String, String>,
+    ): Boolean
 }
 
 /** Workflows and canonical nodes delivered with the application (files of the code repository, read-only). */

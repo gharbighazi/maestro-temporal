@@ -22,10 +22,15 @@ maestro:
     transporteur: { base-url: "http://localhost:{port}/simulators/transporteur" }
   # Demo: the 3-day deadline of student becomes 60 seconds. Remove in production.
   max-callback-timeout: PT60S
-  wake-up-interval: 1s
   partner-timeout: 10s
   simulators:
     enabled: true
+  temporal:
+    # EMBEDDED: Temporal's in-memory server inside the application (nothing to install; state lost on restart).
+    # SERVER: a real Temporal server, e.g. `temporal server start-dev` (localhost:7233) or Temporal Cloud.
+    mode: EMBEDDED
+    target: localhost:7233
+    namespace: default
 
 logging:
   level:

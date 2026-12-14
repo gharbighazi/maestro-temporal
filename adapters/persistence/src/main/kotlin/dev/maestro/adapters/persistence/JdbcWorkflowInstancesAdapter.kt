@@ -12,15 +12,11 @@ import tools.jackson.module.kotlin.KotlinModule
 import tools.jackson.module.kotlin.readValue
 import java.sql.ResultSet
 import java.sql.Timestamp
-import java.time.Instant
 import java.util.UUID
 
-class ConcurrentInstanceModification(id: WorkflowInstanceId, version: Long) :
-    RuntimeException("Instance $id was modified concurrently (expected version $version)")
-
 /**
- * Stores each instance as a JSON document with optimistic locking. The definition is not stored:
- * the instance references its exact version, which the YAML catalogue keeps forever.
+ * Read model of the instances: each one stored as a JSON document, as last reported by the engine.
+ * The definition is not stored: the instance references its exact version.
  */
 class JdbcWorkflowInstancesAdapter(
     private val jdbc: JdbcClient,
@@ -28,8 +24,20 @@ class JdbcWorkflowInstancesAdapter(
 ) : WorkflowInstances {
     private val json: JsonMapper = JsonMapper.builder().addModule(KotlinModule.Builder().build()).build()
 
-    override fun save(instance: WorkflowInstance) {
-        if (instance.version == 0L) insert(instance) else update(instance)
+    /** Last progress reported by the engine wins: the execution itself lives in Temporal. */
+    override fun saveProgress(instance: WorkflowInstance) {
+        val updated =
+            jdbc.sql(
+                """
+                update workflow_instance
+                   set status = :status, next_wake_up = :nextWakeUp, document = :document, version = version + 1
+                 where id = :id
+                """.trimIndent(),
+            )
+                .param("id", instance.id.value)
+                .bindMutableColumns(instance)
+                .update()
+        if (updated == 0) insert(instance)
     }
 
     private fun insert(instance: WorkflowInstance) {
@@ -49,22 +57,6 @@ class JdbcWorkflowInstancesAdapter(
             .update()
     }
 
-    private fun update(instance: WorkflowInstance) {
-        val updated =
-            jdbc.sql(
-                """
-                update workflow_instance
-                   set status = :status, next_wake_up = :nextWakeUp, document = :document, version = version + 1
-                 where id = :id and version = :version
-                """.trimIndent(),
-            )
-                .param("id", instance.id.value)
-                .param("version", instance.version)
-                .bindMutableColumns(instance)
-                .update()
-        if (updated == 0) throw ConcurrentInstanceModification(instance.id, instance.version)
-    }
-
     private fun JdbcClient.StatementSpec.bindMutableColumns(instance: WorkflowInstance) =
         param("status", instance.status.name)
             .param("nextWakeUp", instance.nextWakeUp()?.let(Timestamp::from))
@@ -80,15 +72,6 @@ class JdbcWorkflowInstancesAdapter(
     override fun findAll(): List<WorkflowInstance> =
         jdbc.sql("select * from workflow_instance order by started_at desc")
             .query { rs, _ -> rs.toInstance() }
-            .list()
-
-    override fun findIdsToWakeUpAt(now: Instant): List<WorkflowInstanceId> =
-        jdbc.sql(
-            "select id from workflow_instance where status in (:active) and next_wake_up <= :now order by next_wake_up",
-        )
-            .param("active", InstanceStatus.entries.filterNot { it.isFinal }.map { it.name })
-            .param("now", Timestamp.from(now))
-            .query { rs, _ -> WorkflowInstanceId(rs.getObject("id", UUID::class.java)) }
             .list()
 
     override fun countByDefinition(): Map<WorkflowDefinitionId, Int> =

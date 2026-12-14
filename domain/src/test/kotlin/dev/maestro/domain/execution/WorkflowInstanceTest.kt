@@ -5,6 +5,7 @@ import dev.maestro.domain.definition.NodeId
 import dev.maestro.domain.definition.ParameterName
 import dev.maestro.domain.definition.PartnerStatus
 import dev.maestro.domain.definition.WorkflowDefinition
+import dev.maestro.domain.fixtures.Fixtures
 import dev.maestro.domain.fixtures.Fixtures.CANCELLED
 import dev.maestro.domain.fixtures.Fixtures.DELIVERY
 import dev.maestro.domain.fixtures.Fixtures.EQUIPMENT_RESERVED
@@ -477,5 +478,39 @@ class WorkflowInstanceTest {
             assertThat((instance.state(RESERVATION) as NodeState.Skipped).reason).isEqualTo("condition not met")
             assertThat(instance.status).isEqualTo(InstanceStatus.COMPLETED)
         }
+    }
+
+    @Nested
+    inner class `Reservation then study` {
+        @Test
+        fun `a legal refusal cancels the reservation and keeps the refused order status`() {
+            val instance = start(Fixtures.reservationThenStudy())
+            instance.answer(RESERVATION, PartnerResponse.Completed(RESERVED, mapOf("reservationId" to "R-7")))
+            instance.studyValidatedOrRefused(REFUSED)
+
+            val compensation = instance.pullPendingActions().single() as Action.Compensate
+            assertThat(compensation.nodeId).isEqualTo(RESERVATION)
+            instance.answerCompensation(RESERVATION, PartnerResponse.Completed(PartnerStatus("reservation_annulee")))
+
+            assertThat(instance.status).isEqualTo(InstanceStatus.FAILED)
+            assertThat(instance.order.status).isEqualTo(LEGALLY_REFUSED)
+        }
+
+        @Test
+        fun `a technical failure of the study cancels the reservation and cancels the order`() {
+            val instance = start(Fixtures.reservationThenStudy())
+            instance.answer(RESERVATION, PartnerResponse.Completed(RESERVED))
+            instance.answer(STUDY, PartnerResponse.Rejected("adresse invalide"))
+            instance.answerCompensation(RESERVATION, PartnerResponse.Completed(PartnerStatus("reservation_annulee")))
+
+            assertThat(instance.status).isEqualTo(InstanceStatus.FAILED)
+            assertThat(instance.order.status).isEqualTo(CANCELLED)
+        }
+    }
+
+    private fun WorkflowInstance.studyValidatedOrRefused(status: PartnerStatus) {
+        pullPendingActions()
+        answer(STUDY, PartnerResponse.Accepted())
+        recordCallback(STUDY, status, emptyMap(), T0)
     }
 }

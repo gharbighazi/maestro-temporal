@@ -1,0 +1,43 @@
+=== Mode serveur et redémarrage : ce qui est prouvé, ce qui reste à confirmer
+
+Le vrai serveur Temporal (`temporal server start-dev`) n'a pas pu être téléchargé depuis l'environnement de développement (site bloqué, pas de Docker). Les essais ont donc été faits avec le *serveur de test de Temporal lancé à part* (`io.temporal.testserver.TestServer 7233`), joint en gRPC comme un vrai serveur.
+
+[cols="1,1,3"]
+|===
+| Scénario | Résultat | Détail
+
+| Application en mode `SERVER`
+| Validé
+| L'application se connecte au serveur sur `localhost:7233`, démarre ses workers et exécute une commande de bout en bout (student puis uber, rappel reçu, commande `VALIDEE_JURIDIQUEMENT`).
+
+| Nouvelle commande après redémarrage de l'application
+| Validé
+| L'application est arrêtée puis relancée sur le même serveur. Une nouvelle commande va jusqu'au bout.
+
+| Commande *en cours* pendant le redémarrage
+| Non démontré
+| Le workflow, démarré par l'application arrêtée, ne reprend pas après le redémarrage. Le rappel est accepté (HTTP 202) et le minuteur expire, mais l'instance reste `RUNNING`.
+|===
+
+*Diagnostic.* L'historique lu sur le serveur se termine par `TIMER_FIRED`, puis `WORKFLOW_TASK_SCHEDULED` (file `maestro-orders`), puis `WORKFLOW_EXECUTION_SIGNALED`. Aucune tâche n'est marquée en attente et aucune activité n'est en cours. Le serveur a donc bien planifié la suite mais *ne l'a jamais remise au nouveau worker*, qui écoute pourtant la même file.
+
+Deux pistes ont été écartées :
+
+* le cache des workflows du worker (option `maestro.temporal.workflow-cache-size=0`) ;
+* une attente de 90 s avant de relancer l'application.
+
+Le serveur de test de Temporal est conçu pour les tests unitaires, pas pour survivre à la disparition d'un worker. Le blocage vient très probablement de lui, mais ce n'est *pas prouvé*. Le test de rejeu montre de son côté que le workflow est déterministe : c'est la condition, côté code, d'une reprise.
+
+*Vérification à faire sur un poste avec le vrai serveur :*
+
+[source,shell]
+----
+temporal server start-dev                       # serveur + console web sur http://localhost:8233
+java -jar bootstrap/target/maestro-bootstrap-0.1.0-SNAPSHOT.jar --maestro.temporal.mode=SERVER
+# 1. créer une commande student puis uber depuis l'interface ;
+# 2. arrêter l'application pendant l'attente du rappel de student ;
+# 3. relancer l'application, puis envoyer le rappel depuis l'interface ;
+# 4. attendu : la commande continue avec uber et se termine.
+----
+
+Tant que cette vérification n'est pas faite, la reprise des commandes en cours reste un point ouvert de l'étape 4.

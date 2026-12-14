@@ -1,0 +1,100 @@
+[[adr-0006]]
+= ADR-0006 : Temporal comme moteur d'orchestration — interpréteur générique et branchement
+
+[horizontal]
+Statut:: Accepté pour ce projet (étapes 2 à 4 de l'ADR-0005)
+Date:: 2026-12-14
+
+== Décision
+
+*Le domaine reste le cerveau, Temporal apporte la durabilité.* Un seul workflow Temporal, `MaestroOrderWorkflow`, exécute *n'importe quel* workflow du catalogue YAML, y compris ceux créés avec l'éditeur. Il héberge, sans modification, l'agrégat du domaine `WorkflowInstance`, qui porte toutes les règles (R1 à R10) déjà couvertes par les tests du domaine.
+
+[plantuml, temporal-interpreteur, svg]
+....
+@startuml
+skinparam defaultFontName Arial
+skinparam shadowing false
+participant "API REST" as API
+participant "Cas d'usage\n(application)" as UC
+participant "Temporal\n(serveur)" as T
+participant "MaestroOrderWorkflow\n(worker)" as W
+participant "Agrégat\nWorkflowInstance" as D
+participant "Activités\npartenaires" as A
+participant "Vue de l'écran\n(table workflow_instance)" as V
+
+API -> UC : démarrer une commande
+UC -> V : état initial (visible tout de suite)
+UC -> T : démarrer le workflow\n(id = id de l'instance, copie de la définition)
+T -> W : exécuter
+W -> D : start()
+D --> W : actions (appels partenaires)
+W -> A : activités, en parallèle si indépendantes
+A --> W : réponses
+W -> D : recordCallResponse()
+W -> V : avancement (activité locale)
+... attente d'un rappel ou d'une échéance (minuteur durable) ...
+API -> UC : rappel du partenaire
+UC -> T : signal partnerCallback
+T -> W : signal
+W -> D : recordCallback()
+W -> V : avancement
+@enduml
+....
+
+[cols="1,3", options="header"]
+|===
+| Élément | Rôle
+
+| Entrée du workflow
+| Une *copie complète de la définition* (version figée) et de la commande : une commande en cours n'est jamais affectée par un déploiement.
+
+| Actions du domaine → activités
+| Chaque appel ou compensation décidé par l'agrégat devient une activité Temporal. Les actions indépendantes partent en parallèle.
+
+| Relances
+| Pilotées par le domaine, selon la politique du catalogue (tentatives, attente croissante), avec des minuteurs durables. Les activités n'ont donc qu'une tentative chacune. Le journal garde chaque tentative, et la clé d'idempotence reste la même.
+
+| Rappels
+| `POST /api/callbacks/{instance}/{nœud}` → signal Temporal. Un rappel qui arrive après la fin de l'exécution est inscrit « ignoré » dans le journal, pour les opérateurs.
+
+| Échéances
+| `nextWakeUp()` du domaine → minuteur durable. Les 3 jours de student survivent aux redémarrages.
+
+| Écran de suivi
+| Le workflow publie son avancement par une *activité locale* dans la table `workflow_instance`, qui sert désormais de *vue* (Temporal est la référence de l'exécution). L'écran, l'API et le flux temps réel ne changent pas.
+
+| Moteur maison
+| Retiré de ce projet (boucle d'exécution, réveil périodique). Il reste dans le dépôt d'origine `gharbighazi/maestro`.
+|===
+
+== Modes de fonctionnement
+
+[cols="1,3", options="header"]
+|===
+| `maestro.temporal.mode` | Usage
+
+| `EMBEDDED` (par défaut)
+| Serveur Temporal en mémoire dans l'application, en temps réel. Développement et démonstrations, sans rien installer. L'état est perdu à l'arrêt.
+
+| `SERVER`
+| Vrai serveur Temporal : `maestro.temporal.target` (ex. `localhost:7233` pour `temporal server start-dev`), `maestro.temporal.namespace`. Pour Temporal Cloud, il faudra ajouter le certificat ou la clé d'accès.
+|===
+
+== Vérifications
+
+* *Interpréteur* : 11 tests sur le serveur de test de Temporal, en temps accéléré.
+** student puis uber : nominal, avancement visible, validation tacite, relances par le domaine, compensation, rappel tardif ;
+** réservation puis étude : refus qui annule la réservation, anomalie ;
+** branches parallèles : jointure et compensation en ordre inverse ;
+** *test de rejeu* : une exécution complète est rejouée à l'identique, preuve que le workflow est déterministe et reprendra après un crash.
+* *Application* : les 8 tests de bout en bout (API HTTP, simulateurs, base) passent sur Temporal *sans modification de leurs scénarios*, plus le nouveau « réservation puis étude ».
+* *Architecture* : ArchUnit vérifie que ni le domaine ni l'application ne dépendent de Temporal.
+* *Mode serveur et redémarrage* : voir ci-dessous.
+
+include::0006-verification-redemarrage.adoc[]
+
+== Conséquences
+
+* Plusieurs instances de l'application peuvent tourner : Temporal répartit le travail. La limite de l'ADR-0002 (un seul serveur) disparaît.
+* *Toute évolution du code de l'interpréteur ou de l'agrégat doit rester compatible avec les historiques en cours* (rejeu). Le test de rejeu est le garde-fou, à enrichir avec des historiques enregistrés avant chaque livraison.
+* La taille de l'historique grandit avec le journal publié à chaque étape. Pour des workflows très longs, il faudra recourir à « continue-as-new » ou alléger la publication.

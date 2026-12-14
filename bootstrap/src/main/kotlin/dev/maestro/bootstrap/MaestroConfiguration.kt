@@ -4,8 +4,8 @@ import dev.maestro.adapters.definitions.YamlWorkflowDefinitionsAdapter
 import dev.maestro.adapters.partners.HttpPartnerGatewayAdapter
 import dev.maestro.adapters.persistence.JdbcWorkflowInstancesAdapter
 import dev.maestro.adapters.persistence.JdbcWorkflowVersionStoreAdapter
-import dev.maestro.application.port.inbound.WakeUpDueInstances
 import dev.maestro.application.port.outbound.DefinitionFiles
+import dev.maestro.application.port.outbound.OrchestrationEngine
 import dev.maestro.application.port.outbound.PartnerGateway
 import dev.maestro.application.port.outbound.WorkflowDefinitionParser
 import dev.maestro.application.port.outbound.WorkflowDefinitions
@@ -15,17 +15,16 @@ import dev.maestro.application.usecase.DeleteWorkflowDraftUseCase
 import dev.maestro.application.usecase.GetWorkflowInstanceUseCase
 import dev.maestro.application.usecase.GetWorkflowVersionUseCase
 import dev.maestro.application.usecase.InstanceChangeFeed
-import dev.maestro.application.usecase.InstanceUpdater
 import dev.maestro.application.usecase.ListCanonicalNodesUseCase
 import dev.maestro.application.usecase.ListWorkflowDefinitionsUseCase
 import dev.maestro.application.usecase.ListWorkflowHistoriesUseCase
 import dev.maestro.application.usecase.ListWorkflowInstancesUseCase
 import dev.maestro.application.usecase.PublishWorkflowVersionUseCase
+import dev.maestro.application.usecase.RecordInstanceProgressUseCase
 import dev.maestro.application.usecase.ReceiveCallbackUseCase
 import dev.maestro.application.usecase.SaveWorkflowDraftUseCase
 import dev.maestro.application.usecase.StartWorkflowUseCase
 import dev.maestro.application.usecase.ValidateWorkflowDefinitionUseCase
-import dev.maestro.application.usecase.WakeUpDueInstancesUseCase
 import dev.maestro.application.usecase.WorkflowHistories
 import dev.maestro.application.usecase.WorkflowRegistry
 import dev.maestro.domain.definition.PartnerCode
@@ -38,24 +37,16 @@ import org.springframework.core.env.Environment
 import org.springframework.core.io.support.ResourcePatternResolver
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.jdbc.core.simple.JdbcClient
-import org.springframework.scheduling.annotation.Scheduled
-import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
 import java.net.URI
 import java.net.http.HttpClient
 import java.time.Clock
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 
 /** Wires the use cases. The application module stays free of any Spring annotation. */
 @Configuration(proxyBeanMethods = false)
 class EngineConfiguration {
     @Bean
     fun clock(): Clock = Clock.systemUTC()
-
-    /** Partner calls run on virtual threads: a slow partner never blocks the others. */
-    @Bean(destroyMethod = "close")
-    fun engineExecutor(): ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
 
     @Bean
     fun instanceChangeFeed() = InstanceChangeFeed()
@@ -109,30 +100,27 @@ class EngineConfiguration {
     ) = GetWorkflowVersionUseCase(histories, parser)
 
     @Bean
-    fun instanceUpdater(
-        instances: WorkflowInstances,
-        partners: PartnerGateway,
-        clock: Clock,
-        engineExecutor: ExecutorService,
-        feed: InstanceChangeFeed,
-    ) = InstanceUpdater(instances, partners, clock, engineExecutor, feed)
-
-    @Bean
     fun startWorkflow(
         definitions: WorkflowDefinitions,
-        updater: InstanceUpdater,
-        clock: Clock,
-    ) = StartWorkflowUseCase(definitions, updater, clock)
-
-    @Bean
-    fun receiveCallback(updater: InstanceUpdater) = ReceiveCallbackUseCase(updater)
-
-    @Bean
-    fun wakeUpDueInstances(
         instances: WorkflowInstances,
-        updater: InstanceUpdater,
+        engine: OrchestrationEngine,
+        feed: InstanceChangeFeed,
         clock: Clock,
-    ) = WakeUpDueInstancesUseCase(instances, updater, clock)
+    ) = StartWorkflowUseCase(definitions, instances, engine, feed, clock)
+
+    @Bean
+    fun receiveCallback(
+        instances: WorkflowInstances,
+        engine: OrchestrationEngine,
+        feed: InstanceChangeFeed,
+        clock: Clock,
+    ) = ReceiveCallbackUseCase(instances, engine, feed, clock)
+
+    @Bean
+    fun recordInstanceProgress(
+        instances: WorkflowInstances,
+        feed: InstanceChangeFeed,
+    ) = RecordInstanceProgressUseCase(instances, feed)
 
     @Bean
     fun listWorkflowInstances(instances: WorkflowInstances) = ListWorkflowInstancesUseCase(instances)
@@ -203,14 +191,3 @@ class AdaptersConfiguration {
 @ConditionalOnProperty(name = ["maestro.simulators.enabled"], havingValue = "true")
 @Import(SimulatorConfiguration::class)
 class SimulatorsConfiguration
-
-/** Drives deadlines: callback timeouts (tacit validation), retries, lost calls. */
-@Component
-class WakeUpScheduler(
-    private val wakeUpDueInstances: WakeUpDueInstances,
-) {
-    @Scheduled(fixedDelayString = "\${maestro.wake-up-interval:1s}")
-    fun wakeUp() {
-        wakeUpDueInstances.wakeUpDueInstances()
-    }
-}

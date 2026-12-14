@@ -36,10 +36,9 @@ fun interface ReceiveCallback {
     fun receive(command: ReceiveCallbackCommand)
 }
 
-/** Handles every reached deadline: callback timeouts, scheduled retries, lost calls. */
-fun interface WakeUpDueInstances {
-    /** @return the number of instances woken up */
-    fun wakeUpDueInstances(): Int
+/** Called by the orchestration engine each time an instance progresses. */
+fun interface RecordInstanceProgress {
+    fun record(instance: WorkflowInstance)
 }
 
 fun interface ListWorkflowInstances {
